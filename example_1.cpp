@@ -21,6 +21,7 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QLocalSocket>
+#include <QDir>
 
 #include <ire/ire_wagon_interface.h>
 #include <ire_example/ire_examples.hpp>
@@ -32,7 +33,7 @@ const std::string SAMPLES_PATH = PATH_TO_IRE_SAMPLES;
 const std::string SAMPLES_PATH = "../../samples/";
 #endif
 
-int numberPhoto = 180;
+int numberPhoto = 0;
 // Image file list to process. All file names must be ANSI-strings
 std::vector<std::string> list_of_images{"test_image1_1.jpg", "test_image1_2.jpg",
                                         "test_image1_3.jpg", "test_image1_4.jpg",
@@ -55,7 +56,7 @@ const std::string epconfig_json = R"( // ire::tWGN_AggregatorConfig
 const std::string epsetup_json = R"( // ire::tWGN_AggregatorSetup
 {
   /// known number list
-  "known_numbers" : ["62079579", "56574791","00721401"]
+  "known_numbers" : ["62079579", "56574791"]
 })";
 
 const std::string camcfg_json =
@@ -85,7 +86,7 @@ const std::string camcfg_json =
     //   "x", "y": Coordinates of the top-left corner of the ROI.
     //   "w", "h": Width and height of the ROI.
     //   Example: Process the full frame.
-    "roi_rect" : { "x" : 0, "y" : 0, "w" : 704, "h" : 576 }
+    "roi_rect" : { "x" : 0, "y" : 0, "w" : 800, "h" : 576 }
     // Example: Process only the center 640x400 area of the 1280x800 frame.
     // "roi_rect" : { "x" : 320, "y" : 200, "w" : 640, "h" : 400 }
   }, // !image_source_setup
@@ -100,7 +101,7 @@ const std::string camcfg_json =
   "recognition_setup": {
     // "typical_char_ar": Typical Aspect Ratio (width/height) of a single character.
     //   Helps the algorithm filter and group character candidates. Example: 0.67 for many fonts.
-    "typical_char_ar" : 0.8,
+    "typical_char_ar" : 0.67,
 
     // "typical_char_height_size": Expected typical height of a character in pixels
     //   in the input image (after any scaling defined by image_source_setup or camera calibration).
@@ -211,8 +212,8 @@ int main()
     // Подключаемся к локальному серверу
        socket->connectToServer("my_ipc_socket_photo");
     QString numberVagon;
-    for(int i = 0; i <20; i++)
-    {
+//    for(int i = 0; i <20; i++)
+//    {
 
 
   // pointer to the current computing object
@@ -256,6 +257,7 @@ int main()
     }
 
     {
+
       // creating an aggregator instance
       std::cout << "Create Aggregator Instance\n";
       h_agg = IRE_WAGON_CreateAggregator(epconfig_json.c_str(),
@@ -289,7 +291,31 @@ int main()
       std::cout << "WAGON_AddImageSource: " << h_img_src_sec << std::endl;
       IRE_Expects(ire_none_handle != h_img_src_sec);
     }
+    QString folderPath = "../../samples/";  // Укажите путь к папке
+      QDir dir(folderPath);
 
+       // Проверяем, существует ли папка
+       if (!dir.exists()) {
+           qDebug() << "Папка не существует!";
+           return -1;
+       }
+
+       // Фильтры для изображений
+       QStringList filters;
+       filters << "*.jpg" << "*.jpeg" << "*.png" << "*.bmp" << "*.gif";
+
+       // Получаем список файлов с указанными фильтрами
+       dir.setNameFilters(filters);
+       dir.setFilter(QDir::Files);
+
+       QStringList fileList = dir.entryList();
+
+       // Подсчитываем количество изображений
+       int imageCount = fileList.count();
+       int numberPhotos = imageCount/5;
+       qDebug() << "Количество фотографий в папке:" << imageCount;
+    for(int i = 0; i <numberPhotos; i++)
+    {
     // buffer array for reading into the memory area
     std::vector<uint8_t> image;
     // helper object for reading the result with automatic memory allocation
@@ -359,7 +385,7 @@ int main()
              QByteArray byteArray = numberVagon.toUtf8();
 
              // Создаем массив char и копируем данные
-             char c_str[50]; // Убедитесь, что размер достаточно большой
+             char c_str[50];
              strcpy(c_str, byteArray.constData()); // Копируем данные
           std::cout <<"Vagon Number:" << c_str;
           std::cout << std::endl;
@@ -379,7 +405,7 @@ int main()
     //=======================================================================
     // Finalizing work with library
     //=======================================================================
-
+    }
     // deleting the aggregator and releasing all its resources
     {
       // to delete the aggregator is enough to automatically delete all image sources added to it
@@ -391,16 +417,10 @@ int main()
       h_img_src_sec = ire_none_handle;
     }
 
-    // Closing IRE library
-    {
-      const auto rc_libfree = IRE_WAGON_LibraryFree();
-      std::cout << "WAGON_LibraryFree: " << rc_libfree << std::endl;
-
-      IRE_Expects(ire_rc_done == rc_libfree);
-    }
 
     // Return Done.
     //return 0;
+
   }
   catch (ire_examples::IRE_Exception& ex)
   {
@@ -445,7 +465,15 @@ int main()
   {
     std::cerr << "\n\nERROR(unhandled exception): " << ex.what() << std::endl;
   }
+  // Closing IRE library
+  {
+    const auto rc_libfree = IRE_WAGON_LibraryFree();
+    std::cout << "WAGON_LibraryFree: " << rc_libfree << std::endl;
+
+    IRE_Expects(ire_rc_done == rc_libfree);
+  }
+
   // Unhandled error?
-  //return -2;
-    }
+  return 0;
+
 }
