@@ -188,21 +188,28 @@ QString extractNumberAndWriteToFile(const QString &jsonString, const QString &fi
 
 //    QTextStream out(&file);
     QString number;
+     float numberConfidence = 0;
     // Перебираем каждый объект в массиве
     for (const QJsonValue &value : resultArray)
     {
         if (value.isObject())
         {
             QJsonObject obj = value.toObject();
-            number = obj.value("number").toString();
+          number = obj.value("number").toString();
+         numberConfidence = obj.value("confidence").toDouble();
 
             // Записываем число в файл
 //            out << number;
         }
     }
-
+    qDebug() <<"Уверенность: "<<numberConfidence;
+    if(numberConfidence>0.5)
+    {
+        return number;
+    }
+    //  qDebug() <<"Уверенность: "<<numberConfidence;
 //    file.close();
-    return number;
+    return "Small confidence";
 }
 
 int main()
@@ -381,18 +388,22 @@ int main()
       QString filename = "output.txt";
      QString jsonString =ire_reader.str().c_str();
          numberVagon = extractNumberAndWriteToFile(jsonString, filename);
-         // Преобразуем QString в QByteArray
-             QByteArray byteArray = numberVagon.toUtf8();
+         if (numberVagon != "Small confidence")
+         {
+             // Преобразуем QString в QByteArray
+                 QByteArray byteArray = numberVagon.toUtf8();
 
-             // Создаем массив char и копируем данные
-             char c_str[50];
-             strcpy(c_str, byteArray.constData()); // Копируем данные
-          std::cout <<"Vagon Number:" << c_str;
-          std::cout << std::endl;
-          // Отправляем номер вагона
-             QString numberVagon = c_str; // Пример номера вагона
-             socket->write(numberVagon.toUtf8());
-             socket->flush();
+                 // Создаем массив char и копируем данные
+                 char c_str[50];
+                 strcpy(c_str, byteArray.constData()); // Копируем данные
+              std::cout <<"Vagon Number:" << c_str;
+              std::cout << std::endl;
+              // Отправляем номер вагона
+                 QString numberVagon = c_str;
+                 socket->write(numberVagon.toUtf8());
+                 socket->flush();
+         }
+
              numberPhoto+=5;
              // Изменяем второй элемент (индекс 1)
             list_of_images[0] = "test_image1_"+std::to_string(numberPhoto + 1) +".jpg";
