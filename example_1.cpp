@@ -22,6 +22,7 @@
 #include <QTcpSocket>
 #include <QLocalSocket>
 #include <QDir>
+#include <QDateTime>
 
 #include <ire/ire_wagon_interface.h>
 #include <ire_example/ire_examples.hpp>
@@ -179,14 +180,7 @@ QString extractNumberAndWriteToFile(const QString &jsonString, const QString &fi
     // Получаем массив "result"
     QJsonArray resultArray = rootObj.value("result").toArray();
 
-//    QFile file(filename);
-//    if (!file.open(QIODevice::WriteOnly | QIODevice::Text))
-//    {
-//        qDebug() << "Не удалось открыть файл для записи";
 
-//    }
-
-//    QTextStream out(&file);
     QString number;
      float numberConfidence = 0;
     // Перебираем каждый объект в массиве
@@ -198,10 +192,11 @@ QString extractNumberAndWriteToFile(const QString &jsonString, const QString &fi
           number = obj.value("number").toString();
          numberConfidence = obj.value("confidence").toDouble();
 
-            // Записываем число в файл
-//            out << number;
+
         }
     }
+    qDebug() <<"данные для файла: "<<number;
+
     qDebug() <<"Уверенность: "<<numberConfidence;
     if(numberConfidence>0.5)
     {
@@ -385,11 +380,19 @@ int main()
       IRE_Expects((ire_rc_done == rc) || (ire_rc_frame_skipped == rc));
       // output to console
       std::cout << "WAGON_GetResult:\n" << ire_reader.str().c_str() << '\n';
-      QString filename = "output.txt";
+      QString filename = "logs.txt";
      QString jsonString =ire_reader.str().c_str();
          numberVagon = extractNumberAndWriteToFile(jsonString, filename);
          if (numberVagon != "Small confidence")
          {
+             QFile file(filename);
+             if (!file.open(QIODevice::Append | QIODevice::Text))
+             {
+                 qDebug() << "Не удалось открыть файл для записи";
+
+             }
+             QTextStream out(&file);
+
              // Преобразуем QString в QByteArray
                  QByteArray byteArray = numberVagon.toUtf8();
 
@@ -402,6 +405,11 @@ int main()
                  QString numberVagon = c_str;
                  socket->write(numberVagon.toUtf8());
                  socket->flush();
+
+
+                  QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+                 out << '['<<dateTime <<']'<< " "<< numberVagon << endl;
+                 file.close();
          }
 
              numberPhoto+=5;
