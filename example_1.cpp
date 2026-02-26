@@ -213,6 +213,11 @@ int main()
     //   qDebug() << "Сервер запущен на порту 12345";
     // Подключаемся к локальному серверу
        socket->connectToServer("my_ipc_socket_photo");
+       if (socket->waitForConnected(1000)) {
+           qDebug() << "Соединение успешно!";
+       } else {
+           qDebug() << "Не удалось подключиться:" << socket->errorString();
+       }
     QString numberVagon;
 //    for(int i = 0; i <20; i++)
 //    {
