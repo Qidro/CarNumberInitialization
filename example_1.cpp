@@ -23,7 +23,8 @@
 #include <QLocalSocket>
 #include <QDir>
 #include <QDateTime>
-
+#include <QImage>
+#include <QImageReader>
 #include <ire/ire_wagon_interface.h>
 #include <ire_example/ire_examples.hpp>
 
@@ -34,11 +35,16 @@ const std::string SAMPLES_PATH = PATH_TO_IRE_SAMPLES;
 const std::string SAMPLES_PATH = "../../samples/";
 #endif
 
+bool flagPhotoCamera1 = true;
+bool flagPhotoCamera2 = true;
+bool flagPhotoCamera3 = true;
+bool flagPhotoCamera4 = true;
+bool flagRecognition = true;
 int numberPhoto = 0;
 // Image file list to process. All file names must be ANSI-strings
-std::vector<std::string> list_of_images{"test_image1_1.jpg", "test_image1_2.jpg",
-                                        "test_image1_3.jpg", "test_image1_4.jpg",
-                                        "test_image1_5.jpg"};
+std::vector<std::string> list_of_images{"cam1_1.jpg", "cam1_2.jpg",
+                                        "cam1_3.jpg", "cam1_4.jpg",
+                                        "cam1_5.jpg"};
 
 const std::string libcfg_json = R"(// ire::tWGN_LibraryConfig
 {
@@ -107,7 +113,7 @@ const std::string camcfg_json =
     // "typical_char_height_size": Expected typical height of a character in pixels
     //   in the input image (after any scaling defined by image_source_setup or camera calibration).
     //   This is a crucial parameter for optimal detection and recognition.
-    "typical_char_height_size" : 80, 
+    "typical_char_height_size" : 80,
 
     // "min_char_width", "max_char_width": Min/max expected width of a character in pixels.
     "min_char_width" : 30,
@@ -123,7 +129,7 @@ const std::string camcfg_json =
   // "execution_config": Defines how and where the inference (neural network execution) part
   //   of the recognition process should run. If this entire "execution_config" object is omitted,
   //   the library will default to CPU-only execution with optimized internal settings.
-  "execution_config" : { 
+  "execution_config" : {
     // "provider_type": Specifies the preferred type of execution provider for inference.
     //   Value should be a string name from the `eExecutionProviderType` enum.
     //   - "AutoSelect": Library attempts to pick the best available (CUDA > OpenVINO > CPU).
@@ -132,7 +138,7 @@ const std::string camcfg_json =
     //   - "OpenVINO": Force inference to run using OpenVINO (can target CPU, iGPU, VPU etc.
     //                 specified by `device_unique_identifier`).
     //   Example: Let the library choose the best available.
-    "provider_type" : "AutoSelect", 
+    "provider_type" : "AutoSelect",
 
     // "device_unique_identifier": (Optional) A specific device to use for the selected provider_type.
     //   This string is obtained from the IRE_XYZ_GetAvailableExecutionDevices() C API function.
@@ -141,7 +147,7 @@ const std::string camcfg_json =
     //   If provider_type is "OpenVINO", this could be "OV:SYSTEM:GPU.0" or "OV:PCI_0000_00_02_0".
     //   If omitted, the library chooses a default device for the selected provider_type.
     //   Example: To specifically target the first CUDA device on a PCI bus.
-    //   "device_unique_identifier": "CUDA:PCI_0000_01_00_0", 
+    //   "device_unique_identifier": "CUDA:PCI_0000_01_00_0",
 
     "provider_specific_options" : [ // A list of key-value pairs for advanced tuning.
       {
@@ -150,13 +156,33 @@ const std::string camcfg_json =
         // "0" typically means will be used an optimal default (often based on core count).
         // This setting can influence performance even when a GPU is the primary inference target,
         // as some operations might still run on or involve CPU.
-        "key": "ire_cpu_num_threads", 
+        "key": "ire_cpu_num_threads",
         "value": "4" // Example: Use up to 4 CPU threads for Image Source processing.
-      },            
+      },
     ]
   } // !execution_config
 })";
+bool doesPhotoExist(const QString& photoName) {
+    QDir directory("../../samples/");
 
+    // Устанавливаем фильтры для поиска изображений
+    QStringList filters;
+    filters << "*.jpg" << "*.jpeg" << "*.png"; // Добавьте другие форматы по необходимости
+    directory.setNameFilters(filters);
+    directory.setFilter(QDir::Files);
+
+    // Получаем список файлов в директории
+    QStringList files = directory.entryList();
+
+    // Проверяем, существует ли файл с заданным именем
+    for (const QString& file : files) {
+        if (file.compare(photoName, Qt::CaseInsensitive) == 0) {
+            return true; // Файл найден
+        }
+    }
+
+    return false; // Файл не найден
+}
 QString extractNumberAndWriteToFile(const QString &jsonString, const QString &filename)
 {
     // Преобразуем строку JSON в QJsonDocument
@@ -320,9 +346,12 @@ int main()
        // Подсчитываем количество изображений
        int imageCount = fileList.count();
        int numberPhotos = imageCount/5;
-       qDebug() << "Количество фотографий в папке:" << imageCount;
-    for(int i = 0; i <numberPhotos; i++)
-    {
+       std::cout << "Количество фотографий в папке:" << imageCount << std::endl;
+
+
+//    for(int i = 0; i <numberPhotos; i++)
+while(flagRecognition==true)
+       {
     // buffer array for reading into the memory area
     std::vector<uint8_t> image;
     // helper object for reading the result with automatic memory allocation
@@ -407,7 +436,11 @@ int main()
               std::cout <<"Vagon Number:" << c_str;
               std::cout << std::endl;
               // Отправляем номер вагона
-                 QString numberVagon = c_str;
+              //QString phonoInfo = "../../samples/cam1_1.jpg"+list_of_images[4];
+              QFileInfo fileInfo("../../samples/"+QString::fromStdString(list_of_images[4]));
+                      QDateTime lastModified = fileInfo.lastModified();
+                    qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_images[4]) <<" "<<lastModified.toString("hh:mm:ss");
+                 QString numberVagon = lastModified.toString("hh:mm:ss")+";"+c_str;
                  socket->write(numberVagon.toUtf8());
                  socket->flush();
 
@@ -417,13 +450,101 @@ int main()
                  file.close();
          }
 
-             numberPhoto+=5;
-             // Изменяем второй элемент (индекс 1)
-            list_of_images[0] = "test_image1_"+std::to_string(numberPhoto + 1) +".jpg";
-            list_of_images[1] = "test_image1_"+std::to_string(numberPhoto + 2) +".jpg";
-            list_of_images[2] = "test_image1_"+std::to_string(numberPhoto + 3) +".jpg";
-            list_of_images[3] = "test_image1_"+std::to_string(numberPhoto + 4) +".jpg";
-            list_of_images[4] = "test_image1_"+std::to_string(numberPhoto + 5) +".jpg";
+
+
+            if(flagPhotoCamera1==true)
+            {
+                numberPhoto+=5;
+                // Изменяем второй элемент (индекс 1)
+               list_of_images[0] = "cam1_"+std::to_string(numberPhoto + 1) +".jpg";
+               list_of_images[1] = "cam1_"+std::to_string(numberPhoto + 2) +".jpg";
+               list_of_images[2] = "cam1_"+std::to_string(numberPhoto + 3) +".jpg";
+               list_of_images[3] = "cam1_"+std::to_string(numberPhoto + 4) +".jpg";
+               list_of_images[4] = "cam1_"+std::to_string(numberPhoto + 5) +".jpg";
+               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
+                       qDebug() << "Фотография" << "существует в папке.";
+                   } else {
+                       qDebug() << "Фотография1"  << "не найдена в папке.";
+                       numberPhoto =0;
+                       flagPhotoCamera1 = false;
+                       list_of_images[0] = "cam2_"+std::to_string(numberPhoto + 1) +".jpg";
+                       list_of_images[1] = "cam2_"+std::to_string(numberPhoto + 2) +".jpg";
+                       list_of_images[2] = "cam2_"+std::to_string(numberPhoto + 3) +".jpg";
+                       list_of_images[3] = "cam2_"+std::to_string(numberPhoto + 4) +".jpg";
+                       list_of_images[4] = "cam2_"+std::to_string(numberPhoto + 5) +".jpg";
+                   }
+            }
+            else if(flagPhotoCamera2==true)
+            {
+                numberPhoto+=5;
+                // Изменяем второй элемент (индекс 1)
+               list_of_images[0] = "cam2_"+std::to_string(numberPhoto + 1) +".jpg";
+               list_of_images[1] = "cam2_"+std::to_string(numberPhoto + 2) +".jpg";
+               list_of_images[2] = "cam2_"+std::to_string(numberPhoto + 3) +".jpg";
+               list_of_images[3] = "cam2_"+std::to_string(numberPhoto + 4) +".jpg";
+               list_of_images[4] = "cam2_"+std::to_string(numberPhoto + 5) +".jpg";
+               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
+                       qDebug() << "Фотография" << "существует в папке.";
+                   } else {
+                       qDebug() << "Фотография2" << "не найдена в папке.";
+                       numberPhoto =0;
+                       flagPhotoCamera2 = false;
+                       list_of_images[0] = "cam3_"+std::to_string(numberPhoto + 1) +".jpg";
+                       list_of_images[1] = "cam3_"+std::to_string(numberPhoto + 2) +".jpg";
+                       list_of_images[2] = "cam3_"+std::to_string(numberPhoto + 3) +".jpg";
+                       list_of_images[3] = "cam3_"+std::to_string(numberPhoto + 4) +".jpg";
+                       list_of_images[4] = "cam3_"+std::to_string(numberPhoto + 5) +".jpg";
+                   }
+            }
+            else if(flagPhotoCamera3==true)
+            {
+                numberPhoto+=5;
+                // Изменяем второй элемент (индекс 1)
+               list_of_images[0] = "cam3_"+std::to_string(numberPhoto + 1) +".jpg";
+               list_of_images[1] = "cam3_"+std::to_string(numberPhoto + 2) +".jpg";
+               list_of_images[2] = "cam3_"+std::to_string(numberPhoto + 3) +".jpg";
+               list_of_images[3] = "cam3_"+std::to_string(numberPhoto + 4) +".jpg";
+               list_of_images[4] = "cam3_"+std::to_string(numberPhoto + 5) +".jpg";
+               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
+                       qDebug() << "Фотография" << "существует в папке.";
+                   } else {
+                       qDebug() << "Фотография3"  << "не найдена в папке.";
+                       numberPhoto =0;
+                       flagPhotoCamera3 = false;
+                       list_of_images[0] = "cam4_"+std::to_string(numberPhoto + 1) +".jpg";
+                       list_of_images[1] = "cam4_"+std::to_string(numberPhoto + 2) +".jpg";
+                       list_of_images[2] = "cam4_"+std::to_string(numberPhoto + 3) +".jpg";
+                       list_of_images[3] = "cam4_"+std::to_string(numberPhoto + 4) +".jpg";
+                       list_of_images[4] = "cam4_"+std::to_string(numberPhoto + 5) +".jpg";
+                   }
+            }
+            else if(flagPhotoCamera4==true)
+            {
+                numberPhoto+=5;
+                // Изменяем второй элемент (индекс 1)
+               list_of_images[0] = "cam4_"+std::to_string(numberPhoto + 1) +".jpg";
+               list_of_images[1] = "cam4_"+std::to_string(numberPhoto + 2) +".jpg";
+               list_of_images[2] = "cam4_"+std::to_string(numberPhoto + 3) +".jpg";
+               list_of_images[3] = "cam4_"+std::to_string(numberPhoto + 4) +".jpg";
+               list_of_images[4] = "cam4_"+std::to_string(numberPhoto + 5) +".jpg";
+               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
+                       qDebug() << "Фотография"  << "существует в папке.";
+                   } else {
+                       qDebug() << "Фотография4 " << QString::fromStdString(list_of_images[4]) << " не найдена в папке.";
+                       numberPhoto =0;
+                       flagPhotoCamera4 = false;
+                       flagRecognition  = false;
+//                       const auto rc_instfree = IRE_WAGON_ReleaseAggregator(h_agg);
+//                       std::cout << "WAGON_ReleaseAggregator: " << rc_instfree << std::endl;
+//                       IRE_Expects(ire_rc_done == rc_instfree);
+//                       h_agg         = ire_none_handle;
+//                       h_img_src_pri = ire_none_handle;
+//                       h_img_src_sec = ire_none_handle;
+//                       return 0;
+                       break;
+                   }
+            }
+
     }
 
     //=======================================================================
@@ -496,7 +617,7 @@ int main()
 
     IRE_Expects(ire_rc_done == rc_libfree);
   }
-
+   socket->disconnectFromServer();
   // Unhandled error?
   return 0;
 
