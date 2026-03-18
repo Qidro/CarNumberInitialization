@@ -163,7 +163,9 @@ const std::string camcfg_json =
   } // !execution_config
 })";
 bool doesPhotoExist(const QString& photoName) {
-    QDir directory("../../samples/");
+    //измененно для QT!!!
+    //ДЛЯ ТЕСТА ПРИЛОЖЕНИЯ ИСПОЛЬЗОВАТЬ ../../samples/
+    QDir directory("wagon/samples/");
 
     // Устанавливаем фильтры для поиска изображений
     QStringList filters;
@@ -241,8 +243,10 @@ int main()
        socket->connectToServer("my_ipc_socket_photo");
        if (socket->waitForConnected(1000)) {
            qDebug() << "Соединение успешно!";
+           std::cout <<"Connect - true";
        } else {
-           qDebug() << "Не удалось подключиться:" << socket->errorString();
+           std::cout <<"Fail to connet";
+           qDebug() << "Fail to connet:" << socket->errorString();
        }
     QString numberVagon;
 //    for(int i = 0; i <20; i++)
@@ -330,7 +334,8 @@ int main()
        // Проверяем, существует ли папка
        if (!dir.exists()) {
            qDebug() << "Папка не существует!";
-           return -1;
+               std::cout << "Papka fail!";
+          // return -1;
        }
 
        // Фильтры для изображений
@@ -419,14 +424,29 @@ while(flagRecognition==true)
          numberVagon = extractNumberAndWriteToFile(jsonString, filename);
          if (numberVagon != "Small confidence")
          {
-             QFile file(filename);
-             if (!file.open(QIODevice::Append | QIODevice::Text))
-             {
-                 qDebug() << "Не удалось открыть файл для записи";
+//             QFile file(filename);
+//             if (!file.open(QIODevice::Append | QIODevice::Text))
+//             {
+//                 qDebug() << "Не удалось открыть файл для записи";
 
-             }
-             QTextStream out(&file);
+//             }
+//             QTextStream out(&file);
+             // Открываем файл в режиме добавления (append)
+                 std::ofstream outFile("logs.txt", std::ios::app);
 
+                 // Проверяем, успешно ли открыт файл
+                 if (!outFile) {
+                     std::cerr << "Ошибка: не удалось открыть файл." << std::endl;
+                    // return 1; // Возвращаем код ошибки
+                 }
+
+                 // Записываем слово "привет" в файл
+                 outFile << "привет" << std::endl;
+
+                 // Закрываем файл
+                 outFile.close();
+
+                 std::cout << "Слово 'привет' успешно записано в файл." << std::endl;
              // Преобразуем QString в QByteArray
                  QByteArray byteArray = numberVagon.toUtf8();
 
@@ -437,7 +457,7 @@ while(flagRecognition==true)
               std::cout << std::endl;
               // Отправляем номер вагона
               //QString phonoInfo = "../../samples/cam1_1.jpg"+list_of_images[4];
-              QFileInfo fileInfo("../../samples/"+QString::fromStdString(list_of_images[4]));
+              QFileInfo fileInfo("wagon/samples/"+QString::fromStdString(list_of_images[4]));
                       QDateTime lastModified = fileInfo.lastModified();
                     qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_images[4]) <<" "<<lastModified.toString("hh:mm:ss");
                  QString numberVagon = lastModified.toString("hh:mm:ss")+";"+c_str;
@@ -447,7 +467,7 @@ while(flagRecognition==true)
 
                   QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
                  out << '['<<dateTime <<']'<< " "<< numberVagon << endl;
-                 file.close();
+                // file.close();
          }
 
 
