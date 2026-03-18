@@ -424,29 +424,14 @@ while(flagRecognition==true)
          numberVagon = extractNumberAndWriteToFile(jsonString, filename);
          if (numberVagon != "Small confidence")
          {
-//             QFile file(filename);
-//             if (!file.open(QIODevice::Append | QIODevice::Text))
-//             {
-//                 qDebug() << "Не удалось открыть файл для записи";
+             QFile file(filename);
+             if (!file.open(QIODevice::Append | QIODevice::Text))
+             {
+                 qDebug() << "Не удалось открыть файл для записи";
 
-//             }
-//             QTextStream out(&file);
-             // Открываем файл в режиме добавления (append)
-                 std::ofstream outFile("logs.txt", std::ios::app);
+             }
+             QTextStream out(&file);
 
-                 // Проверяем, успешно ли открыт файл
-                 if (!outFile) {
-                     std::cerr << "Ошибка: не удалось открыть файл." << std::endl;
-                    // return 1; // Возвращаем код ошибки
-                 }
-
-                 // Записываем слово "привет" в файл
-                 outFile << "привет" << std::endl;
-
-                 // Закрываем файл
-                 outFile.close();
-
-                 std::cout << "Слово 'привет' успешно записано в файл." << std::endl;
              // Преобразуем QString в QByteArray
                  QByteArray byteArray = numberVagon.toUtf8();
 
@@ -467,7 +452,7 @@ while(flagRecognition==true)
 
                   QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
                  out << '['<<dateTime <<']'<< " "<< numberVagon << endl;
-                // file.close();
+                 file.close();
          }
 
 
