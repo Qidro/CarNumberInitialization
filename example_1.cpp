@@ -164,9 +164,9 @@ const std::string camcfg_json =
   } // !execution_config
 })";
 
-ire_handle_t h_agg         = ire_none_handle;
-ire_handle_t h_img_src_pri = ire_none_handle;
-ire_handle_t h_img_src_sec = ire_none_handle;
+//ire_handle_t h_agg         = ire_none_handle;
+//ire_handle_t h_img_src_pri = ire_none_handle;
+//ire_handle_t h_img_src_sec = ire_none_handle;
 
 void doesPhotoExist(const QString& photoName) {
     //измененно для QT!!!
@@ -270,7 +270,7 @@ QString extractNumberAndWriteToFile(const QString &jsonString, const QString &fi
     return "Small confidence";
 }
 
-void recognition(std::vector<std::string> list_of_images,  std::string NumberCamera)
+void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::string> list_of_imagesCam2, std::vector<std::string> list_of_imagesCam3, std::vector<std::string> list_of_imagesCam4,  std::string NumberCamera, ire_handle_t h_agg, ire_handle_t h_img_src_pri,ire_handle_t h_img_src_sec)
 {
 
     QLocalSocket *socket = new QLocalSocket();
@@ -288,7 +288,7 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
 //    ire_handle_t h_agg         = ire_none_handle;
 //    ire_handle_t h_img_src_pri = ire_none_handle;
 //    ire_handle_t h_img_src_sec = ire_none_handle;
-
+    //========================================
     try
     {
       // JSON record generator
@@ -320,24 +320,38 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
          std::cout << "Количество фотографий в папке:" << imageCount << std::endl;
 
 
+
   //    for(int i = 0; i <numberPhotos; i++)
       while(flagRecognition==true)
       {
       // buffer array for reading into the memory area
       std::vector<uint8_t> image;
+      std::vector<uint8_t> image2;
+      std::vector<uint8_t> image3;
+      std::vector<uint8_t> image4;
       // helper object for reading the result with automatic memory allocation
       ire_examples::IRE_GetRoutineHelper ire_reader(IRE_WAGON_GetResult);
       unsigned int                       cam_indx = 0;
       //=======================================================================
       // Image processing loop
       //=======================================================================
-      for (const std::string& image_file : list_of_images)
+      for (int i = 0; i < list_of_imagesCam1.size(); ++i)
       {
+          const std::string& image_file = list_of_imagesCam1[i];
+          const std::string& image_file2 = list_of_imagesCam2[i];
+          const std::string& image_file3 = list_of_imagesCam3[i];
+          const std::string& image_file4 = list_of_imagesCam4[i];
         // reading the file into the array
         {
           std::cout << "read image data file " << image_file.c_str() << std::endl;
           image.clear();
+          image2.clear();
+          image3.clear();
+          image4.clear();
           ire_examples::file_load_binary(SAMPLES_PATH + image_file, &image);
+          ire_examples::file_load_binary(SAMPLES_PATH + image_file2, &image2);
+          ire_examples::file_load_binary(SAMPLES_PATH + image_file3, &image3);
+          ire_examples::file_load_binary(SAMPLES_PATH + image_file4, &image4);
         }
 
         // recognizing the current image frame
@@ -357,8 +371,17 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
           const auto req = req_json.zstr_close();
           // recognition request string  terminating null included
           const auto rc_proc = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
+          const auto rc_proc2 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image2.data(), image2.size());
+          const auto rc_proc3 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image3.data(), image3.size());
+          const auto rc_proc4 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image4.data(), image4.size());
           std::cout << "IRE_WAGON_Process: " << rc_proc << std::endl;
+          std::cout << "IRE_WAGON_Process: " << rc_proc2 << std::endl;
+          std::cout << "IRE_WAGON_Process: " << rc_proc3 << std::endl;
+          std::cout << "IRE_WAGON_Process: " << rc_proc4 << std::endl;
           IRE_Expects((ire_rc_done == rc_proc) || (ire_rc_frame_skipped == rc_proc));
+          IRE_Expects((ire_rc_done == rc_proc2) || (ire_rc_frame_skipped == rc_proc2));
+          IRE_Expects((ire_rc_done == rc_proc3) || (ire_rc_frame_skipped == rc_proc3));
+          IRE_Expects((ire_rc_done == rc_proc4) || (ire_rc_frame_skipped == rc_proc4));
         }
       }
       // creating a synchronization event via optical switch or upon the command from the operator
@@ -385,20 +408,14 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
         IRE_Expects((ire_rc_done == rc) || (ire_rc_frame_skipped == rc));
         // output to console
         std::cout << "WAGON_GetResult:\n" << ire_reader.str().c_str() << '\n';
+
+        //log
         QString filename = "logs.txt";
        QString jsonString =ire_reader.str().c_str();
            numberVagon = extractNumberAndWriteToFile(jsonString, filename);
            if (numberVagon != "Small confidence")
            {
-  //             QFile file(filename);
-  //             if (!file.open(QIODevice::Append | QIODevice::Text))
-  //             {
-  //                 qDebug() << "Не удалось открыть файл для записи";
 
-  //             }
-  //             QTextStream out(&file);
-
-               // Преобразуем QString в QByteArray
                    QByteArray byteArray = numberVagon.toUtf8();
 
                    // Создаем массив char и копируем данные
@@ -408,9 +425,9 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
                 std::cout << std::endl;
                 // Отправляем номер вагона
                 //QString phonoInfo = "../../samples/cam1_1.jpg"+list_of_images[4];
-                QFileInfo fileInfo("wagon/samples/"+QString::fromStdString(list_of_images[4]));
+                QFileInfo fileInfo("wagon/samples/"+QString::fromStdString(list_of_imagesCam1[4]));
                         QDateTime lastModified = fileInfo.lastModified();
-                      qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_images[4]) <<" "<<lastModified.toString("hh:mm:ss");
+                      qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_imagesCam1[4]) <<" "<<lastModified.toString("hh:mm:ss");
                    QString numberVagon = lastModified.toString("hh:mm:ss")+";"+c_str;
                    socket->write(numberVagon.toUtf8());
                    socket->flush();
@@ -426,12 +443,38 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
 
                   numberPhoto+=5;
                   // Изменяем второй элемент (индекс 1)
-                 list_of_images[0] = NumberCamera+std::to_string(numberPhoto + 1) +".jpg";
-                 list_of_images[1] = NumberCamera+std::to_string(numberPhoto + 2) +".jpg";
-                 list_of_images[2] = NumberCamera+std::to_string(numberPhoto + 3) +".jpg";
-                 list_of_images[3] = NumberCamera+std::to_string(numberPhoto + 4) +".jpg";
-                 list_of_images[4] = NumberCamera+std::to_string(numberPhoto + 5) +".jpg";
-                 doesPhotoExist(QString::fromStdString(list_of_images[4]));
+                 list_of_imagesCam1[0] = NumberCamera+std::to_string(numberPhoto + 1) +".jpg";
+                 list_of_imagesCam1[1] = NumberCamera+std::to_string(numberPhoto + 2) +".jpg";
+                 list_of_imagesCam1[2] = NumberCamera+std::to_string(numberPhoto + 3) +".jpg";
+                 list_of_imagesCam1[3] = NumberCamera+std::to_string(numberPhoto + 4) +".jpg";
+                 list_of_imagesCam1[4] = NumberCamera+std::to_string(numberPhoto + 5) +".jpg";
+                 doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
+
+
+                 // Изменяем второй элемент (индекс 1)
+                list_of_imagesCam2[0] = "cam2_"+std::to_string(numberPhoto + 1) +".jpg";
+                list_of_imagesCam2[1] = "cam2_"+std::to_string(numberPhoto + 2) +".jpg";
+                list_of_imagesCam2[2] = "cam2_"+std::to_string(numberPhoto + 3) +".jpg";
+                list_of_imagesCam2[3] = "cam2_"+std::to_string(numberPhoto + 4) +".jpg";
+                list_of_imagesCam2[4] = "cam2_"+std::to_string(numberPhoto + 5) +".jpg";
+                doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
+
+
+                // Изменяем второй элемент (индекс 1)
+               list_of_imagesCam3[0] = "cam3_"+std::to_string(numberPhoto + 1) +".jpg";
+               list_of_imagesCam3[1] = "cam3_"+std::to_string(numberPhoto + 2) +".jpg";
+               list_of_imagesCam3[2] = "cam3_"+std::to_string(numberPhoto + 3) +".jpg";
+               list_of_imagesCam3[3] = "cam3_"+std::to_string(numberPhoto + 4) +".jpg";
+               list_of_imagesCam3[4] = "cam3_"+std::to_string(numberPhoto + 5) +".jpg";
+               doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
+
+               // Изменяем второй элемент (индекс 1)
+              list_of_imagesCam4[0] = "cam4_"+std::to_string(numberPhoto + 1) +".jpg";
+              list_of_imagesCam4[1] = "cam4_"+std::to_string(numberPhoto + 2) +".jpg";
+              list_of_imagesCam4[2] = "cam4_"+std::to_string(numberPhoto + 3) +".jpg";
+              list_of_imagesCam4[3] = "cam4_"+std::to_string(numberPhoto + 4) +".jpg";
+              list_of_imagesCam4[4] = "cam4_"+std::to_string(numberPhoto + 5) +".jpg";
+              doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
 
 
       }
@@ -518,6 +561,10 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
             << endl;
        // file.close();
       }
+
+
+
+
       if (file.isOpen()) {
           file.close();
       }
@@ -547,13 +594,156 @@ void recognition(std::vector<std::string> list_of_images,  std::string NumberCam
 
 int main()
 {
+    std::string NameAggr[2] = {"--name Aggregator", "--name AggregatorTwo"};
+
+    std::string NameCamera[2] = {"--name Camera-Pri", "--name Camera-PriTwo"};
+
+    std:: string NameCameraSec[2] = {"--name Camera-Sec", "--name Camera-SecTwo"};
+
+    ire_handle_t h_agg[2]         = {ire_none_handle, ire_none_handle};
+    ire_handle_t h_img_src_pri[2] = {ire_none_handle, ire_none_handle};
+    ire_handle_t h_img_src_sec[2]  = {ire_none_handle, ire_none_handle};
 //    ire_handle_t h_agg         = ire_none_handle;
 //    ire_handle_t h_img_src_pri = ire_none_handle;
 //    ire_handle_t h_img_src_sec = ire_none_handle;
+//    //===============================
+//    // Initializing the library
+//    //=======================================================================
+//    {
+//      ire_opts_t lib_opts = ire_no_options;
+//      // initializing the library passing a JSON string terminating null '\0' included.
+//      auto rc_libint = IRE_WAGON_LibraryInit(libcfg_json.c_str(),
+//                                             ire_examples::SCU32(libcfg_json.size() + 1), lib_opts);
+//      std::cout << "WAGON_LibraryInit: " << rc_libint << std::endl;
+//      IRE_Expects(ire_rc_done == rc_libint);
+//      // print library state and build info
+//      ire_examples::IRE_GetRoutineHelper ire_info(IRE_WAGON_GetLastError);
+//      // read GetLastError for ire_none_handle
+//      ire_retcode_t rc_info = ire_info.read(ire_none_handle);
+//      IRE_Expects(ire_rc_done == rc_info);
+//      std::cout << "Library state and build info:\n"
+//                << ire_examples::IRE_GetPrint(ire_none_handle, rc_info, ire_info.str()).c_str()
+//                << std::endl;
+//    }
+
+//    {
+//      ire_examples::IRE_GetDevicesRoutineHelper ire_info(IRE_WAGON_GetAvailableExecutionDevices);
+//      // read GetAvailableExecutionDevices
+//      ire_retcode_t rc_info = ire_info.read(ire_none_handle);
+//      IRE_Expects(ire_rc_done == rc_info);
+//      std::cout << "Library available execution devices info:\n"
+//                << ire_examples::IRE_GetPrint(ire_none_handle, rc_info, ire_info.str()).c_str()
+//                << std::endl;
+//    }
+//    {
+
+//      // creating an aggregator instance
+//      std::cout << "Create Aggregator Instance\n";
+//      h_agg = IRE_WAGON_CreateAggregator(epconfig_json.c_str(),
+//                                         ire_examples::SCU32(epconfig_json.size() + 1),
+//                                         "--name Aggregator");
+//      std::cout << "WAGON_CreateAggregator: " << h_agg << std::endl;
+//      IRE_Expects(ire_none_handle != h_agg);
+//      // setting up known number list
+//      const auto rc_proc = IRE_WAGON_Setup(h_agg, epsetup_json.c_str(),
+//                                           ire_examples::SCU32(epsetup_json.size() + 1));
+//      std::cout << "WAGON_Setup: " << rc_proc << std::endl;
+//      IRE_Expects(ire_rc_done == rc_proc);
+
+//      // In a multiple image source configuration, one of them shall be considered
+//      // the primary source, others as secondary ones.
+//      // The master must be the first to be added to the aggregator.
+
+//      // connecting primary camera
+//      std::cout << "Create Primary-Camera Instance\n";
+//      h_img_src_pri = IRE_WAGON_AddImageSource(h_agg, camcfg_json.c_str(),
+//                                               ire_examples::SCU32(camcfg_json.size() + 1),
+//                                               "--name Camera-Pri");
+//      std::cout << "WAGON_AddImageSource: " << h_img_src_pri << std::endl;
+//      IRE_Expects(ire_none_handle != h_img_src_pri);
+
+//      // connecting secondary camera
+//      std::cout << "Create Secondary-Camera Instance\n";
+//      h_img_src_sec = IRE_WAGON_AddImageSource(h_agg, camcfg_json.c_str(),
+//                                               ire_examples::SCU32(camcfg_json.size() + 1),
+//                                               "--name Camera-Sec");
+//      std::cout << "WAGON_AddImageSource: " << h_img_src_sec << std::endl;
+//      IRE_Expects(ire_none_handle != h_img_src_sec);
+//    }
     // JSON record generator
     //ire_examples::sjson req_json;
 
-    //=======================================================================
+    //раскоментить
+//    ire_handle_t h_agg         = ire_none_handle;
+//    ire_handle_t h_img_src_pri = ire_none_handle;
+//    ire_handle_t h_img_src_sec = ire_none_handle;
+//    //=======================================================================
+//    // Initializing the library
+//    //=======================================================================
+//    {
+//      ire_opts_t lib_opts = ire_no_options;
+//      // initializing the library passing a JSON string terminating null '\0' included.
+//      auto rc_libint = IRE_WAGON_LibraryInit(libcfg_json.c_str(),
+//                                             ire_examples::SCU32(libcfg_json.size() + 1), lib_opts);
+//      std::cout << "WAGON_LibraryInit: " << rc_libint << std::endl;
+//      IRE_Expects(ire_rc_done == rc_libint);
+//      // print library state and build info
+//      ire_examples::IRE_GetRoutineHelper ire_info(IRE_WAGON_GetLastError);
+//      // read GetLastError for ire_none_handle
+//      ire_retcode_t rc_info = ire_info.read(ire_none_handle);
+//      IRE_Expects(ire_rc_done == rc_info);
+//      std::cout << "Library state and build info:\n"
+//                << ire_examples::IRE_GetPrint(ire_none_handle, rc_info, ire_info.str()).c_str()
+//                << std::endl;
+//    }
+
+//    {
+//      ire_examples::IRE_GetDevicesRoutineHelper ire_info(IRE_WAGON_GetAvailableExecutionDevices);
+//      // read GetAvailableExecutionDevices
+//      ire_retcode_t rc_info = ire_info.read(ire_none_handle);
+//      IRE_Expects(ire_rc_done == rc_info);
+//      std::cout << "Library available execution devices info:\n"
+//                << ire_examples::IRE_GetPrint(ire_none_handle, rc_info, ire_info.str()).c_str()
+//                << std::endl;
+//    }
+//    {
+
+//      // creating an aggregator instance
+//      std::cout << "Create Aggregator Instance\n";
+//      h_agg = IRE_WAGON_CreateAggregator(epconfig_json.c_str(),
+//                                         ire_examples::SCU32(epconfig_json.size() + 1),
+//                                         "--name Aggregator");
+//      std::cout << "WAGON_CreateAggregator: " << h_agg << std::endl;
+//      IRE_Expects(ire_none_handle != h_agg);
+//      // setting up known number list
+//      const auto rc_proc = IRE_WAGON_Setup(h_agg, epsetup_json.c_str(),
+//                                           ire_examples::SCU32(epsetup_json.size() + 1));
+//      std::cout << "WAGON_Setup: " << rc_proc << std::endl;
+//      IRE_Expects(ire_rc_done == rc_proc);
+
+//      // In a multiple image source configuration, one of them shall be considered
+//      // the primary source, others as secondary ones.
+//      // The master must be the first to be added to the aggregator.
+
+//      // connecting primary camera
+//      std::cout << "Create Primary-Camera Instance\n";
+//      h_img_src_pri = IRE_WAGON_AddImageSource(h_agg, camcfg_json.c_str(),
+//                                               ire_examples::SCU32(camcfg_json.size() + 1),
+//                                               "--name Camera-Pri");
+//      std::cout << "WAGON_AddImageSource: " << h_img_src_pri << std::endl;
+//      IRE_Expects(ire_none_handle != h_img_src_pri);
+
+//      // connecting secondary camera
+//      std::cout << "Create Secondary-Camera Instance\n";
+//      h_img_src_sec = IRE_WAGON_AddImageSource(h_agg, camcfg_json.c_str(),
+//                                               ire_examples::SCU32(camcfg_json.size() + 1),
+//                                               "--name Camera-Sec");
+//      std::cout << "WAGON_AddImageSource: " << h_img_src_sec << std::endl;
+//      IRE_Expects(ire_none_handle != h_img_src_sec);
+//    }
+
+
+    //===============================
     // Initializing the library
     //=======================================================================
     {
@@ -583,39 +773,42 @@ int main()
                 << std::endl;
     }
     {
+      for(int i=0; i<1; i++)
+      {
+          // creating an aggregator instance
+          std::cout << "Create Aggregator Instance\n";
+          h_agg[i] = IRE_WAGON_CreateAggregator(epconfig_json.c_str(),
+                                             ire_examples::SCU32(epconfig_json.size() + 1),
+                                             NameAggr[i].c_str());
+          std::cout << "WAGON_CreateAggregator: " << h_agg[i] << std::endl;
+          IRE_Expects(ire_none_handle != h_agg[i]);
+          // setting up known number list
+          const auto rc_proc = IRE_WAGON_Setup(h_agg[i], epsetup_json.c_str(),
+                                               ire_examples::SCU32(epsetup_json.size() + 1));
+          std::cout << "WAGON_Setup: " << rc_proc << std::endl;
+          IRE_Expects(ire_rc_done == rc_proc);
 
-      // creating an aggregator instance
-      std::cout << "Create Aggregator Instance\n";
-      h_agg = IRE_WAGON_CreateAggregator(epconfig_json.c_str(),
-                                         ire_examples::SCU32(epconfig_json.size() + 1),
-                                         "--name Aggregator");
-      std::cout << "WAGON_CreateAggregator: " << h_agg << std::endl;
-      IRE_Expects(ire_none_handle != h_agg);
-      // setting up known number list
-      const auto rc_proc = IRE_WAGON_Setup(h_agg, epsetup_json.c_str(),
-                                           ire_examples::SCU32(epsetup_json.size() + 1));
-      std::cout << "WAGON_Setup: " << rc_proc << std::endl;
-      IRE_Expects(ire_rc_done == rc_proc);
+          // In a multiple image source configuration, one of them shall be considered
+          // the primary source, others as secondary ones.
+          // The master must be the first to be added to the aggregator.
 
-      // In a multiple image source configuration, one of them shall be considered
-      // the primary source, others as secondary ones.
-      // The master must be the first to be added to the aggregator.
+          // connecting primary camera
+          std::cout << "Create Primary-Camera Instance\n";
+          h_img_src_pri[i] = IRE_WAGON_AddImageSource(h_agg[0], camcfg_json.c_str(),
+                                                   ire_examples::SCU32(camcfg_json.size() + 1),
+                                                   NameCamera[i].c_str());
+          std::cout << "WAGON_AddImageSource: " << h_img_src_pri[i] << std::endl;
+          IRE_Expects(ire_none_handle != h_img_src_pri[i]);
 
-      // connecting primary camera
-      std::cout << "Create Primary-Camera Instance\n";
-      h_img_src_pri = IRE_WAGON_AddImageSource(h_agg, camcfg_json.c_str(),
-                                               ire_examples::SCU32(camcfg_json.size() + 1),
-                                               "--name Camera-Pri");
-      std::cout << "WAGON_AddImageSource: " << h_img_src_pri << std::endl;
-      IRE_Expects(ire_none_handle != h_img_src_pri);
+          // connecting secondary camera
+          std::cout << "Create Secondary-Camera Instance\n";
+          h_img_src_sec[i] = IRE_WAGON_AddImageSource(h_agg[0], camcfg_json.c_str(),
+                                                   ire_examples::SCU32(camcfg_json.size() + 1),
+                                                   NameCameraSec[i].c_str());
+          std::cout << "WAGON_AddImageSource: " << h_img_src_sec[i] << std::endl;
+          IRE_Expects(ire_none_handle != h_img_src_sec[i]);
+      }
 
-      // connecting secondary camera
-      std::cout << "Create Secondary-Camera Instance\n";
-      h_img_src_sec = IRE_WAGON_AddImageSource(h_agg, camcfg_json.c_str(),
-                                               ire_examples::SCU32(camcfg_json.size() + 1),
-                                               "--name Camera-Sec");
-      std::cout << "WAGON_AddImageSource: " << h_img_src_sec << std::endl;
-      IRE_Expects(ire_none_handle != h_img_src_sec);
     }
     //номера камер фотографий
     QString numberVagon;
@@ -642,13 +835,13 @@ int main()
                                             "cam4_3.jpg", "cam4_4.jpg",
                                             "cam4_5.jpg"};
 
-    std::thread t1(recognition, list_of_images_cam1, NumberCamera1);
-   std::thread t2(recognition, list_of_images_cam2, NumberCamera2);
+  std::thread t1(recognition, list_of_images_cam1, NumberCamera1, h_agg[0], h_img_src_pri[0], h_img_src_sec[0]);
+  // std::thread t2(recognition, list_of_images_cam2, NumberCamera2, h_agg[0], h_img_src_pri[1], h_img_src_sec[1]);
    // std::thread t3(recognition, list_of_images_cam3, NumberCamera3);
     //std::thread t4(recognition, list_of_images_cam4, NumberCamera4);
 
-    t1.join();
-   t2.join();
+   t1.join();
+ // t2.join();
 //    t3.join();
 //    t4.join();
 
