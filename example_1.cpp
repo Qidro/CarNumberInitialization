@@ -13,6 +13,7 @@
 #include <string>
 #include <stdexcept>
 #include <vector>
+#include <thread>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -42,9 +43,9 @@ bool flagPhotoCamera4 = true;
 bool flagRecognition = true;
 int numberPhoto = 0;
 // Image file list to process. All file names must be ANSI-strings
-std::vector<std::string> list_of_images{"cam1_1.jpg", "cam1_2.jpg",
-                                        "cam1_3.jpg", "cam1_4.jpg",
-                                        "cam1_5.jpg"};
+//std::vector<std::string> list_of_images{"cam1_1.jpg", "cam1_2.jpg",
+//                                        "cam1_3.jpg", "cam1_4.jpg",
+//                                        "cam1_5.jpg"};
 
 const std::string libcfg_json = R"(// ire::tWGN_LibraryConfig
 {
@@ -162,7 +163,12 @@ const std::string camcfg_json =
     ]
   } // !execution_config
 })";
-bool doesPhotoExist(const QString& photoName) {
+
+ire_handle_t h_agg         = ire_none_handle;
+ire_handle_t h_img_src_pri = ire_none_handle;
+ire_handle_t h_img_src_sec = ire_none_handle;
+
+void doesPhotoExist(const QString& photoName) {
     //измененно для QT!!!
     //ДЛЯ ТЕСТА ПРИЛОЖЕНИЯ ИСПОЛЬЗОВАТЬ ../../samples/
     QDir directory("wagon/samples/");
@@ -170,20 +176,33 @@ bool doesPhotoExist(const QString& photoName) {
     // Устанавливаем фильтры для поиска изображений
     QStringList filters;
     filters << "*.jpg" << "*.jpeg" << "*.png"; // Добавьте другие форматы по необходимости
-    directory.setNameFilters(filters);
-    directory.setFilter(QDir::Files);
+
 
     // Получаем список файлов в директории
-    QStringList files = directory.entryList();
 
-    // Проверяем, существует ли файл с заданным именем
-    for (const QString& file : files) {
-        if (file.compare(photoName, Qt::CaseInsensitive) == 0) {
-            return true; // Файл найден
+    bool flag = false;
+    while(flag == false )
+     {
+        directory.setNameFilters(filters);
+        directory.setFilter(QDir::Files);
+        QStringList files = directory.entryList();
+        // Проверяем, существует ли файл с заданным именем
+        for (const QString& file : files) {
+            if (file.compare(photoName, Qt::CaseInsensitive) == 0) {
+                flag = true; // Файл найден
+                qDebug() <<"Фотка"  << photoName << " найдена";
+            }
         }
+        if(flag==false)
+        {
+           qDebug() <<"Фотка"  << photoName << "НЕ найдена";
+           std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+
     }
 
-    return false; // Файл не найден
+
+
 }
 QString extractNumberAndWriteToFile(const QString &jsonString, const QString &filename)
 {
@@ -251,10 +270,10 @@ QString extractNumberAndWriteToFile(const QString &jsonString, const QString &fi
     return "Small confidence";
 }
 
-int main()
+void recognition(std::vector<std::string> list_of_images,  std::string NumberCamera)
 {
+
     QLocalSocket *socket = new QLocalSocket();
-    //   qDebug() << "Сервер запущен на порту 12345";
     // Подключаемся к локальному серверу
        socket->connectToServer("my_ipc_socket_photo");
        if (socket->waitForConnected(1000)) {
@@ -265,19 +284,274 @@ int main()
            qDebug() << "Fail to connet:" << socket->errorString();
        }
     QString numberVagon;
-//    for(int i = 0; i <20; i++)
-//    {
+    // pointer to the current computing object
+//    ire_handle_t h_agg         = ire_none_handle;
+//    ire_handle_t h_img_src_pri = ire_none_handle;
+//    ire_handle_t h_img_src_sec = ire_none_handle;
+
+    try
+    {
+      // JSON record generator
+      ire_examples::sjson req_json;
+
+      QString folderPath = "wagon/samples/";  // Укажите путь к папке
+        QDir dir(folderPath);
+
+         // Проверяем, существует ли папка
+         if (!dir.exists()) {
+             qDebug() << "Папка не существует!";
+                 std::cout << "Papka fail!";
+            // return -1;
+         }
+
+         // Фильтры для изображений
+         QStringList filters;
+         filters << "*.jpg" << "*.jpeg" << "*.png" << "*.bmp" << "*.gif";
+
+         // Получаем список файлов с указанными фильтрами
+         dir.setNameFilters(filters);
+         dir.setFilter(QDir::Files);
+
+         QStringList fileList = dir.entryList();
+
+         // Подсчитываем количество изображений
+         int imageCount = fileList.count();
+         int numberPhotos = imageCount/5;
+         std::cout << "Количество фотографий в папке:" << imageCount << std::endl;
 
 
-  // pointer to the current computing object
-  ire_handle_t h_agg         = ire_none_handle;
-  ire_handle_t h_img_src_pri = ire_none_handle;
-  ire_handle_t h_img_src_sec = ire_none_handle;
+  //    for(int i = 0; i <numberPhotos; i++)
+      while(flagRecognition==true)
+      {
+      // buffer array for reading into the memory area
+      std::vector<uint8_t> image;
+      // helper object for reading the result with automatic memory allocation
+      ire_examples::IRE_GetRoutineHelper ire_reader(IRE_WAGON_GetResult);
+      unsigned int                       cam_indx = 0;
+      //=======================================================================
+      // Image processing loop
+      //=======================================================================
+      for (const std::string& image_file : list_of_images)
+      {
+        // reading the file into the array
+        {
+          std::cout << "read image data file " << image_file.c_str() << std::endl;
+          image.clear();
+          ire_examples::file_load_binary(SAMPLES_PATH + image_file, &image);
+        }
 
-  try
-  {
+        // recognizing the current image frame
+        // iterating through cameras in this example
+        // in real life each camera can be processed in its own thread
+        const auto h_xcam = (++cam_indx % 2) ? h_img_src_pri : h_img_src_sec;
+        {
+          const auto ts = ire_examples::TimeSpec::DemoNow();
+          // creating a ImageDataFrame record
+          req_json.restart();
+          // adding a time stamped table
+          req_json("ts", ire_examples::sjson()("tv_sec", ts.tv_sec)("tv_nsec", ts.tv_nsec)());
+          // add base64-encoded empty image stub
+          std::vector<uint8_t> empty_image_stub;
+          req_json.base64("image", empty_image_stub);
+          // closing the record to get a request string
+          const auto req = req_json.zstr_close();
+          // recognition request string  terminating null included
+          const auto rc_proc = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
+          std::cout << "IRE_WAGON_Process: " << rc_proc << std::endl;
+          IRE_Expects((ire_rc_done == rc_proc) || (ire_rc_frame_skipped == rc_proc));
+        }
+      }
+      // creating a synchronization event via optical switch or upon the command from the operator
+      // The synchronization request can be partial to return [WAGON_CameraResult]
+      // or full to return [WAGON_ConsolidatedResult].
+      {
+        const auto ts = ire_examples::TimeSpec::DemoNow();
+        req_json.restart();
+        req_json("ts", ire_examples::sjson()("tv_sec", ts.tv_sec)("tv_nsec", ts.tv_nsec)());
+        // passing the object end event
+        req_json("event_type", "ObjectEndingPoint");
+        const auto req     = req_json.zstr_close();
+        const auto rc_proc = IRE_WAGON_Process(h_agg, req.first, req.second);
+        std::cout << "IRE_WAGON_Process(Aggregator): " << rc_proc << std::endl;
+        IRE_Expects((ire_rc_done == rc_proc) || (ire_rc_frame_skipped == rc_proc));
+      }
+
+      //=======================================================================
+      // Reading recognition result
+      //=======================================================================
+      {
+        ire_retcode_t rc = ire_reader.read(h_agg);
+        // reading the result, even if empty, is assumed read okay
+        IRE_Expects((ire_rc_done == rc) || (ire_rc_frame_skipped == rc));
+        // output to console
+        std::cout << "WAGON_GetResult:\n" << ire_reader.str().c_str() << '\n';
+        QString filename = "logs.txt";
+       QString jsonString =ire_reader.str().c_str();
+           numberVagon = extractNumberAndWriteToFile(jsonString, filename);
+           if (numberVagon != "Small confidence")
+           {
+  //             QFile file(filename);
+  //             if (!file.open(QIODevice::Append | QIODevice::Text))
+  //             {
+  //                 qDebug() << "Не удалось открыть файл для записи";
+
+  //             }
+  //             QTextStream out(&file);
+
+               // Преобразуем QString в QByteArray
+                   QByteArray byteArray = numberVagon.toUtf8();
+
+                   // Создаем массив char и копируем данные
+                   char c_str[50];
+                   strcpy(c_str, byteArray.constData()); // Копируем данные
+                std::cout <<"Vagon Number:" << c_str;
+                std::cout << std::endl;
+                // Отправляем номер вагона
+                //QString phonoInfo = "../../samples/cam1_1.jpg"+list_of_images[4];
+                QFileInfo fileInfo("wagon/samples/"+QString::fromStdString(list_of_images[4]));
+                        QDateTime lastModified = fileInfo.lastModified();
+                      qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_images[4]) <<" "<<lastModified.toString("hh:mm:ss");
+                   QString numberVagon = lastModified.toString("hh:mm:ss")+";"+c_str;
+                   socket->write(numberVagon.toUtf8());
+                   socket->flush();
+
+
+  //                  QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+  //                 out << '['<<dateTime <<']'<< " "<< numberVagon << endl;
+  //                 file.close();
+           }
+
+
+
+
+                  numberPhoto+=5;
+                  // Изменяем второй элемент (индекс 1)
+                 list_of_images[0] = NumberCamera+std::to_string(numberPhoto + 1) +".jpg";
+                 list_of_images[1] = NumberCamera+std::to_string(numberPhoto + 2) +".jpg";
+                 list_of_images[2] = NumberCamera+std::to_string(numberPhoto + 3) +".jpg";
+                 list_of_images[3] = NumberCamera+std::to_string(numberPhoto + 4) +".jpg";
+                 list_of_images[4] = NumberCamera+std::to_string(numberPhoto + 5) +".jpg";
+                 doesPhotoExist(QString::fromStdString(list_of_images[4]));
+
+
+      }
+
+      //=======================================================================
+      // Finalizing work with library
+      //=======================================================================
+      }
+      // deleting the aggregator and releasing all its resources
+      {
+        // to delete the aggregator is enough to automatically delete all image sources added to it
+        const auto rc_instfree = IRE_WAGON_ReleaseAggregator(h_agg);
+        std::cout << "WAGON_ReleaseAggregator: " << rc_instfree << std::endl;
+        IRE_Expects(ire_rc_done == rc_instfree);
+        h_agg         = ire_none_handle;
+        h_img_src_pri = ire_none_handle;
+        h_img_src_sec = ire_none_handle;
+      }
+
+
+      // Return Done.
+      //return 0;
+
+    }
+    catch (ire_examples::IRE_Exception& ex)
+    {
+        QString filename = "logs.txt";
+         QFile file(filename);
+         if (!file.open(QIODevice::Append | QIODevice::Text))
+         {
+             qDebug() << "Не удалось открыть файл для записи";
+
+         }
+         QTextStream out(&file);
+         QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+
+
+      std::cerr << "\n======================================================================\n";
+      std::cerr << "\nERROR(IRE_exception):\n" << ex.what() << "\n\n";
+
+      //=======================================================================
+      // Gathering IRE library error information
+      //=======================================================================
+      ire_handle_t h;
+      // helper object to read the result with automatic memory allocation
+      ire_examples::IRE_GetRoutineHelper ire_err(IRE_WAGON_GetLastError);
+      // aggregator error
+      if (h = h_agg, h != ire_none_handle)
+      {
+        ire_retcode_t rc = ire_err.read(h);
+        std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+                  << std::endl;
+
+        out << '['<<dateTime <<']'<< " "<< "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+            << endl;
+       // file.close();
+      }
+      // image source error
+      if (h = h_img_src_pri, h != ire_none_handle)
+      {
+        ire_retcode_t rc = ire_err.read(h);
+        std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+                  << std::endl;
+        out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+            << endl;
+       // file.close();
+      }
+      if (h = h_img_src_sec, h != ire_none_handle)
+      {
+        ire_retcode_t rc = ire_err.read(h);
+        std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+                  << std::endl;
+        out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+            << endl;
+      //  file.close();
+      }
+      // library error
+      if (h = ire_none_handle, true)
+      {
+        ire_retcode_t rc = ire_err.read(h);
+        std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+                  << std::endl;
+        out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+            << endl;
+       // file.close();
+      }
+      if (file.isOpen()) {
+          file.close();
+      }
+
+
+    }
+    catch (std::exception& ex)
+    {
+
+      std::cerr << "\n\nERROR(unhandled exception): " << ex.what() << std::endl;
+      QString errorMessage = "ERROR(unhandled exception): ";
+      errorMessage+=ex.what();
+      QString filename = "logs.txt";
+       QFile file(filename);
+       if (!file.open(QIODevice::Append | QIODevice::Text))
+       {
+           qDebug() << "Не удалось открыть файл для записи";
+
+       }
+       QTextStream out(&file);
+       QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+      out << '['<<dateTime <<']'<< " "<<  errorMessage<< endl;
+      file.close();
+    }
+    socket->disconnectFromServer();
+}
+
+int main()
+{
+//    ire_handle_t h_agg         = ire_none_handle;
+//    ire_handle_t h_img_src_pri = ire_none_handle;
+//    ire_handle_t h_img_src_sec = ire_none_handle;
     // JSON record generator
-    ire_examples::sjson req_json;
+    //ire_examples::sjson req_json;
 
     //=======================================================================
     // Initializing the library
@@ -308,7 +582,6 @@ int main()
                 << ire_examples::IRE_GetPrint(ire_none_handle, rc_info, ire_info.str()).c_str()
                 << std::endl;
     }
-
     {
 
       // creating an aggregator instance
@@ -344,336 +617,42 @@ int main()
       std::cout << "WAGON_AddImageSource: " << h_img_src_sec << std::endl;
       IRE_Expects(ire_none_handle != h_img_src_sec);
     }
-    QString folderPath = "../../samples/";  // Укажите путь к папке
-      QDir dir(folderPath);
+    //номера камер фотографий
+    QString numberVagon;
+    std::string NumberCamera1 = "cam1_";
+    std::string NumberCamera2 = "cam2_";
+    std::string NumberCamera3 = "cam3_";
+    std::string NumberCamera4 = "cam4_";
+//    for(int i = 0; i <20; i++)
+//    {
+    //начальные данные фотографий 4 камер
+    std::vector<std::string> list_of_images_cam1{"cam1_1.jpg", "cam1_2.jpg",
+                                            "cam1_3.jpg", "cam1_4.jpg",
+                                            "cam1_5.jpg"};
 
-       // Проверяем, существует ли папка
-       if (!dir.exists()) {
-           qDebug() << "Папка не существует!";
-               std::cout << "Papka fail!";
-          // return -1;
-       }
+    std::vector<std::string> list_of_images_cam2{"cam2_1.jpg", "cam2_2.jpg",
+                                            "cam2_3.jpg", "cam2_4.jpg",
+                                            "cam2_5.jpg"};
 
-       // Фильтры для изображений
-       QStringList filters;
-       filters << "*.jpg" << "*.jpeg" << "*.png" << "*.bmp" << "*.gif";
+    std::vector<std::string> list_of_images_cam3{"cam3_1.jpg", "cam3_2.jpg",
+                                            "cam3_3.jpg", "cam3_4.jpg",
+                                            "cam3_5.jpg"};
 
-       // Получаем список файлов с указанными фильтрами
-       dir.setNameFilters(filters);
-       dir.setFilter(QDir::Files);
+    std::vector<std::string> list_of_images_cam4{"cam4_1.jpg", "cam4_2.jpg",
+                                            "cam4_3.jpg", "cam4_4.jpg",
+                                            "cam4_5.jpg"};
 
-       QStringList fileList = dir.entryList();
+    std::thread t1(recognition, list_of_images_cam1, NumberCamera1);
+   std::thread t2(recognition, list_of_images_cam2, NumberCamera2);
+   // std::thread t3(recognition, list_of_images_cam3, NumberCamera3);
+    //std::thread t4(recognition, list_of_images_cam4, NumberCamera4);
 
-       // Подсчитываем количество изображений
-       int imageCount = fileList.count();
-       int numberPhotos = imageCount/5;
-       std::cout << "Количество фотографий в папке:" << imageCount << std::endl;
+    t1.join();
+   t2.join();
+//    t3.join();
+//    t4.join();
 
-
-//    for(int i = 0; i <numberPhotos; i++)
-while(flagRecognition==true)
-       {
-    // buffer array for reading into the memory area
-    std::vector<uint8_t> image;
-    // helper object for reading the result with automatic memory allocation
-    ire_examples::IRE_GetRoutineHelper ire_reader(IRE_WAGON_GetResult);
-    unsigned int                       cam_indx = 0;
-    //=======================================================================
-    // Image processing loop
-    //=======================================================================
-    for (const std::string& image_file : list_of_images)
-    {
-      // reading the file into the array
-      {
-        std::cout << "read image data file " << image_file.c_str() << std::endl;
-        image.clear();
-        ire_examples::file_load_binary(SAMPLES_PATH + image_file, &image);
-      }
-
-      // recognizing the current image frame
-      // iterating through cameras in this example
-      // in real life each camera can be processed in its own thread
-      const auto h_xcam = (++cam_indx % 2) ? h_img_src_pri : h_img_src_sec;
-      {
-        const auto ts = ire_examples::TimeSpec::DemoNow();
-        // creating a ImageDataFrame record
-        req_json.restart();
-        // adding a time stamped table
-        req_json("ts", ire_examples::sjson()("tv_sec", ts.tv_sec)("tv_nsec", ts.tv_nsec)());
-        // add base64-encoded empty image stub
-        std::vector<uint8_t> empty_image_stub;
-        req_json.base64("image", empty_image_stub);
-        // closing the record to get a request string
-        const auto req = req_json.zstr_close();
-        // recognition request string  terminating null included
-        const auto rc_proc = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
-        std::cout << "IRE_WAGON_Process: " << rc_proc << std::endl;
-        IRE_Expects((ire_rc_done == rc_proc) || (ire_rc_frame_skipped == rc_proc));
-      }
-    }
-    // creating a synchronization event via optical switch or upon the command from the operator
-    // The synchronization request can be partial to return [WAGON_CameraResult]
-    // or full to return [WAGON_ConsolidatedResult].
-    {
-      const auto ts = ire_examples::TimeSpec::DemoNow();
-      req_json.restart();
-      req_json("ts", ire_examples::sjson()("tv_sec", ts.tv_sec)("tv_nsec", ts.tv_nsec)());
-      // passing the object end event
-      req_json("event_type", "ObjectEndingPoint");
-      const auto req     = req_json.zstr_close();
-      const auto rc_proc = IRE_WAGON_Process(h_agg, req.first, req.second);
-      std::cout << "IRE_WAGON_Process(Aggregator): " << rc_proc << std::endl;
-      IRE_Expects((ire_rc_done == rc_proc) || (ire_rc_frame_skipped == rc_proc));
-    }
-
-    //=======================================================================
-    // Reading recognition result
-    //=======================================================================
-    {
-      ire_retcode_t rc = ire_reader.read(h_agg);
-      // reading the result, even if empty, is assumed read okay
-      IRE_Expects((ire_rc_done == rc) || (ire_rc_frame_skipped == rc));
-      // output to console
-      std::cout << "WAGON_GetResult:\n" << ire_reader.str().c_str() << '\n';
-      QString filename = "logs.txt";
-     QString jsonString =ire_reader.str().c_str();
-         numberVagon = extractNumberAndWriteToFile(jsonString, filename);
-         if (numberVagon != "Small confidence")
-         {
-//             QFile file(filename);
-//             if (!file.open(QIODevice::Append | QIODevice::Text))
-//             {
-//                 qDebug() << "Не удалось открыть файл для записи";
-
-//             }
-//             QTextStream out(&file);
-
-             // Преобразуем QString в QByteArray
-                 QByteArray byteArray = numberVagon.toUtf8();
-
-                 // Создаем массив char и копируем данные
-                 char c_str[50];
-                 strcpy(c_str, byteArray.constData()); // Копируем данные
-              std::cout <<"Vagon Number:" << c_str;
-              std::cout << std::endl;
-              // Отправляем номер вагона
-              //QString phonoInfo = "../../samples/cam1_1.jpg"+list_of_images[4];
-              QFileInfo fileInfo("wagon/samples/"+QString::fromStdString(list_of_images[4]));
-                      QDateTime lastModified = fileInfo.lastModified();
-                    qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_images[4]) <<" "<<lastModified.toString("hh:mm:ss");
-                 QString numberVagon = lastModified.toString("hh:mm:ss")+";"+c_str;
-                 socket->write(numberVagon.toUtf8());
-                 socket->flush();
-
-
-//                  QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
-//                 out << '['<<dateTime <<']'<< " "<< numberVagon << endl;
-//                 file.close();
-         }
-
-
-
-            if(flagPhotoCamera1==true)
-            {
-                numberPhoto+=5;
-                // Изменяем второй элемент (индекс 1)
-               list_of_images[0] = "cam1_"+std::to_string(numberPhoto + 1) +".jpg";
-               list_of_images[1] = "cam1_"+std::to_string(numberPhoto + 2) +".jpg";
-               list_of_images[2] = "cam1_"+std::to_string(numberPhoto + 3) +".jpg";
-               list_of_images[3] = "cam1_"+std::to_string(numberPhoto + 4) +".jpg";
-               list_of_images[4] = "cam1_"+std::to_string(numberPhoto + 5) +".jpg";
-               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
-                       qDebug() << "Фотография" << "существует в папке.";
-                   } else {
-                       qDebug() << "Фотография1"  << "не найдена в папке.";
-                       numberPhoto =0;
-                       flagPhotoCamera1 = false;
-                       list_of_images[0] = "cam2_"+std::to_string(numberPhoto + 1) +".jpg";
-                       list_of_images[1] = "cam2_"+std::to_string(numberPhoto + 2) +".jpg";
-                       list_of_images[2] = "cam2_"+std::to_string(numberPhoto + 3) +".jpg";
-                       list_of_images[3] = "cam2_"+std::to_string(numberPhoto + 4) +".jpg";
-                       list_of_images[4] = "cam2_"+std::to_string(numberPhoto + 5) +".jpg";
-                   }
-            }
-            else if(flagPhotoCamera2==true)
-            {
-                numberPhoto+=5;
-                // Изменяем второй элемент (индекс 1)
-               list_of_images[0] = "cam2_"+std::to_string(numberPhoto + 1) +".jpg";
-               list_of_images[1] = "cam2_"+std::to_string(numberPhoto + 2) +".jpg";
-               list_of_images[2] = "cam2_"+std::to_string(numberPhoto + 3) +".jpg";
-               list_of_images[3] = "cam2_"+std::to_string(numberPhoto + 4) +".jpg";
-               list_of_images[4] = "cam2_"+std::to_string(numberPhoto + 5) +".jpg";
-               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
-                       qDebug() << "Фотография" << "существует в папке.";
-                   } else {
-                       qDebug() << "Фотография2" << "не найдена в папке.";
-                       numberPhoto =0;
-                       flagPhotoCamera2 = false;
-                       list_of_images[0] = "cam3_"+std::to_string(numberPhoto + 1) +".jpg";
-                       list_of_images[1] = "cam3_"+std::to_string(numberPhoto + 2) +".jpg";
-                       list_of_images[2] = "cam3_"+std::to_string(numberPhoto + 3) +".jpg";
-                       list_of_images[3] = "cam3_"+std::to_string(numberPhoto + 4) +".jpg";
-                       list_of_images[4] = "cam3_"+std::to_string(numberPhoto + 5) +".jpg";
-                   }
-            }
-            else if(flagPhotoCamera3==true)
-            {
-                numberPhoto+=5;
-                // Изменяем второй элемент (индекс 1)
-               list_of_images[0] = "cam3_"+std::to_string(numberPhoto + 1) +".jpg";
-               list_of_images[1] = "cam3_"+std::to_string(numberPhoto + 2) +".jpg";
-               list_of_images[2] = "cam3_"+std::to_string(numberPhoto + 3) +".jpg";
-               list_of_images[3] = "cam3_"+std::to_string(numberPhoto + 4) +".jpg";
-               list_of_images[4] = "cam3_"+std::to_string(numberPhoto + 5) +".jpg";
-               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
-                       qDebug() << "Фотография" << "существует в папке.";
-                   } else {
-                       qDebug() << "Фотография3"  << "не найдена в папке.";
-                       numberPhoto =0;
-                       flagPhotoCamera3 = false;
-                       list_of_images[0] = "cam4_"+std::to_string(numberPhoto + 1) +".jpg";
-                       list_of_images[1] = "cam4_"+std::to_string(numberPhoto + 2) +".jpg";
-                       list_of_images[2] = "cam4_"+std::to_string(numberPhoto + 3) +".jpg";
-                       list_of_images[3] = "cam4_"+std::to_string(numberPhoto + 4) +".jpg";
-                       list_of_images[4] = "cam4_"+std::to_string(numberPhoto + 5) +".jpg";
-                   }
-            }
-            else if(flagPhotoCamera4==true)
-            {
-                numberPhoto+=5;
-                // Изменяем второй элемент (индекс 1)
-               list_of_images[0] = "cam4_"+std::to_string(numberPhoto + 1) +".jpg";
-               list_of_images[1] = "cam4_"+std::to_string(numberPhoto + 2) +".jpg";
-               list_of_images[2] = "cam4_"+std::to_string(numberPhoto + 3) +".jpg";
-               list_of_images[3] = "cam4_"+std::to_string(numberPhoto + 4) +".jpg";
-               list_of_images[4] = "cam4_"+std::to_string(numberPhoto + 5) +".jpg";
-               if (doesPhotoExist(QString::fromStdString(list_of_images[4]))) {
-                       qDebug() << "Фотография"  << "существует в папке.";
-                   } else {
-                       qDebug() << "Фотография4 " << QString::fromStdString(list_of_images[4]) << " не найдена в папке.";
-                       numberPhoto =0;
-                       flagPhotoCamera4 = false;
-                       flagRecognition  = false;
-//                       const auto rc_instfree = IRE_WAGON_ReleaseAggregator(h_agg);
-//                       std::cout << "WAGON_ReleaseAggregator: " << rc_instfree << std::endl;
-//                       IRE_Expects(ire_rc_done == rc_instfree);
-//                       h_agg         = ire_none_handle;
-//                       h_img_src_pri = ire_none_handle;
-//                       h_img_src_sec = ire_none_handle;
-//                       return 0;
-                       break;
-                   }
-            }
-
-    }
-
-    //=======================================================================
-    // Finalizing work with library
-    //=======================================================================
-    }
-    // deleting the aggregator and releasing all its resources
-    {
-      // to delete the aggregator is enough to automatically delete all image sources added to it
-      const auto rc_instfree = IRE_WAGON_ReleaseAggregator(h_agg);
-      std::cout << "WAGON_ReleaseAggregator: " << rc_instfree << std::endl;
-      IRE_Expects(ire_rc_done == rc_instfree);
-      h_agg         = ire_none_handle;
-      h_img_src_pri = ire_none_handle;
-      h_img_src_sec = ire_none_handle;
-    }
-
-
-    // Return Done.
-    //return 0;
-
-  }
-  catch (ire_examples::IRE_Exception& ex)
-  {
-      QString filename = "logs.txt";
-       QFile file(filename);
-       if (!file.open(QIODevice::Append | QIODevice::Text))
-       {
-           qDebug() << "Не удалось открыть файл для записи";
-
-       }
-       QTextStream out(&file);
-       QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
-
-
-    std::cerr << "\n======================================================================\n";
-    std::cerr << "\nERROR(IRE_exception):\n" << ex.what() << "\n\n";
-
-    //=======================================================================
-    // Gathering IRE library error information
-    //=======================================================================
-    ire_handle_t h;
-    // helper object to read the result with automatic memory allocation
-    ire_examples::IRE_GetRoutineHelper ire_err(IRE_WAGON_GetLastError);
-    // aggregator error
-    if (h = h_agg, h != ire_none_handle)
-    {
-      ire_retcode_t rc = ire_err.read(h);
-      std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-                << std::endl;
-
-      out << '['<<dateTime <<']'<< " "<< "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-          << endl;
-     // file.close();
-    }
-    // image source error
-    if (h = h_img_src_pri, h != ire_none_handle)
-    {
-      ire_retcode_t rc = ire_err.read(h);
-      std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-                << std::endl;
-      out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-          << endl;
-     // file.close();
-    }
-    if (h = h_img_src_sec, h != ire_none_handle)
-    {
-      ire_retcode_t rc = ire_err.read(h);
-      std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-                << std::endl;
-      out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-          << endl;
-    //  file.close();
-    }
-    // library error
-    if (h = ire_none_handle, true)
-    {
-      ire_retcode_t rc = ire_err.read(h);
-      std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-                << std::endl;
-      out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
-          << endl;
-     // file.close();
-    }
-    if (file.isOpen()) {
-        file.close();
-    }
-
-    return -1;
-  }
-  catch (std::exception& ex)
-  {
-
-    std::cerr << "\n\nERROR(unhandled exception): " << ex.what() << std::endl;
-    QString errorMessage = "ERROR(unhandled exception): ";
-    errorMessage+=ex.what();
-    QString filename = "logs.txt";
-     QFile file(filename);
-     if (!file.open(QIODevice::Append | QIODevice::Text))
-     {
-         qDebug() << "Не удалось открыть файл для записи";
-
-     }
-     QTextStream out(&file);
-     QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
-    out << '['<<dateTime <<']'<< " "<<  errorMessage<< endl;
-    file.close();
-  }
+  //recognition(list_of_images_cam1, NumberCamera1);
   // Closing IRE library
   {
     const auto rc_libfree = IRE_WAGON_LibraryFree();
@@ -681,7 +660,7 @@ while(flagRecognition==true)
 
      IRE_Expects(ire_rc_done == rc_libfree);
   }
-   socket->disconnectFromServer();
+//   socket->disconnectFromServer();
   // Unhandled error?
   return 0;
 
