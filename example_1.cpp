@@ -345,13 +345,10 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
         {
           std::cout << "read image data file " << image_file.c_str() << std::endl;
           image.clear();
-          image2.clear();
-          image3.clear();
-          image4.clear();
+          image.clear();
+          image.clear();
+
           ire_examples::file_load_binary(SAMPLES_PATH + image_file, &image);
-          ire_examples::file_load_binary(SAMPLES_PATH + image_file2, &image2);
-          ire_examples::file_load_binary(SAMPLES_PATH + image_file3, &image3);
-          ire_examples::file_load_binary(SAMPLES_PATH + image_file4, &image4);
         }
 
         // recognizing the current image frame
@@ -371,9 +368,9 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
           const auto req = req_json.zstr_close();
           // recognition request string  terminating null included
           const auto rc_proc = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
-          const auto rc_proc2 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image2.data(), image2.size());
-          const auto rc_proc3 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image3.data(), image3.size());
-          const auto rc_proc4 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image4.data(), image4.size());
+          const auto rc_proc2 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
+          const auto rc_proc3 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
+          const auto rc_proc4 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
           std::cout << "IRE_WAGON_Process: " << rc_proc << std::endl;
           std::cout << "IRE_WAGON_Process: " << rc_proc2 << std::endl;
           std::cout << "IRE_WAGON_Process: " << rc_proc3 << std::endl;
@@ -449,32 +446,6 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
                  list_of_imagesCam1[3] = NumberCamera+std::to_string(numberPhoto + 4) +".jpg";
                  list_of_imagesCam1[4] = NumberCamera+std::to_string(numberPhoto + 5) +".jpg";
                  doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
-
-
-                 // Изменяем второй элемент (индекс 1)
-                list_of_imagesCam2[0] = "cam2_"+std::to_string(numberPhoto + 1) +".jpg";
-                list_of_imagesCam2[1] = "cam2_"+std::to_string(numberPhoto + 2) +".jpg";
-                list_of_imagesCam2[2] = "cam2_"+std::to_string(numberPhoto + 3) +".jpg";
-                list_of_imagesCam2[3] = "cam2_"+std::to_string(numberPhoto + 4) +".jpg";
-                list_of_imagesCam2[4] = "cam2_"+std::to_string(numberPhoto + 5) +".jpg";
-                doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
-
-
-                // Изменяем второй элемент (индекс 1)
-               list_of_imagesCam3[0] = "cam3_"+std::to_string(numberPhoto + 1) +".jpg";
-               list_of_imagesCam3[1] = "cam3_"+std::to_string(numberPhoto + 2) +".jpg";
-               list_of_imagesCam3[2] = "cam3_"+std::to_string(numberPhoto + 3) +".jpg";
-               list_of_imagesCam3[3] = "cam3_"+std::to_string(numberPhoto + 4) +".jpg";
-               list_of_imagesCam3[4] = "cam3_"+std::to_string(numberPhoto + 5) +".jpg";
-               doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
-
-               // Изменяем второй элемент (индекс 1)
-              list_of_imagesCam4[0] = "cam4_"+std::to_string(numberPhoto + 1) +".jpg";
-              list_of_imagesCam4[1] = "cam4_"+std::to_string(numberPhoto + 2) +".jpg";
-              list_of_imagesCam4[2] = "cam4_"+std::to_string(numberPhoto + 3) +".jpg";
-              list_of_imagesCam4[3] = "cam4_"+std::to_string(numberPhoto + 4) +".jpg";
-              list_of_imagesCam4[4] = "cam4_"+std::to_string(numberPhoto + 5) +".jpg";
-              doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
 
 
       }
