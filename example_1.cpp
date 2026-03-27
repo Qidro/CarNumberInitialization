@@ -187,6 +187,14 @@ bool doesPhotoExist(const QString& photoName) {
 }
 QString extractNumberAndWriteToFile(const QString &jsonString, const QString &filename)
 {
+   // QString filename = "logs.txt";
+    QFile file(filename);
+    if (!file.open(QIODevice::Append | QIODevice::Text))
+    {
+        qDebug() << "Не удалось открыть файл для записи";
+
+    }
+    QTextStream out(&file);
     // Преобразуем строку JSON в QJsonDocument
     QJsonParseError parseError;
     QJsonDocument doc = QJsonDocument::fromJson(jsonString.toUtf8(), &parseError);
@@ -224,8 +232,16 @@ QString extractNumberAndWriteToFile(const QString &jsonString, const QString &fi
         }
     }
     qDebug() <<"данные для файла: "<<number;
-
     qDebug() <<"Уверенность: "<<numberConfidence;
+    if(number !="")
+    {
+        QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+       out << '['<<dateTime <<']'<< " "<< number << " Confidence: "<< numberConfidence<< endl;
+       file.close();
+    }
+
+
+
     if(numberConfidence>0.5)
     {
         return number;
@@ -424,13 +440,13 @@ while(flagRecognition==true)
          numberVagon = extractNumberAndWriteToFile(jsonString, filename);
          if (numberVagon != "Small confidence")
          {
-             QFile file(filename);
-             if (!file.open(QIODevice::Append | QIODevice::Text))
-             {
-                 qDebug() << "Не удалось открыть файл для записи";
+//             QFile file(filename);
+//             if (!file.open(QIODevice::Append | QIODevice::Text))
+//             {
+//                 qDebug() << "Не удалось открыть файл для записи";
 
-             }
-             QTextStream out(&file);
+//             }
+//             QTextStream out(&file);
 
              // Преобразуем QString в QByteArray
                  QByteArray byteArray = numberVagon.toUtf8();
@@ -450,9 +466,9 @@ while(flagRecognition==true)
                  socket->flush();
 
 
-                  QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
-                 out << '['<<dateTime <<']'<< " "<< numberVagon << endl;
-                 file.close();
+//                  QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+//                 out << '['<<dateTime <<']'<< " "<< numberVagon << endl;
+//                 file.close();
          }
 
 
@@ -574,8 +590,20 @@ while(flagRecognition==true)
   }
   catch (ire_examples::IRE_Exception& ex)
   {
+      QString filename = "logs.txt";
+       QFile file(filename);
+       if (!file.open(QIODevice::Append | QIODevice::Text))
+       {
+           qDebug() << "Не удалось открыть файл для записи";
+
+       }
+       QTextStream out(&file);
+       QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+
+
     std::cerr << "\n======================================================================\n";
     std::cerr << "\nERROR(IRE_exception):\n" << ex.what() << "\n\n";
+
     //=======================================================================
     // Gathering IRE library error information
     //=======================================================================
@@ -588,6 +616,10 @@ while(flagRecognition==true)
       ire_retcode_t rc = ire_err.read(h);
       std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
                 << std::endl;
+
+      out << '['<<dateTime <<']'<< " "<< "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+          << endl;
+     // file.close();
     }
     // image source error
     if (h = h_img_src_pri, h != ire_none_handle)
@@ -595,12 +627,18 @@ while(flagRecognition==true)
       ire_retcode_t rc = ire_err.read(h);
       std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
                 << std::endl;
+      out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+          << endl;
+     // file.close();
     }
     if (h = h_img_src_sec, h != ire_none_handle)
     {
       ire_retcode_t rc = ire_err.read(h);
       std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
                 << std::endl;
+      out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+          << endl;
+    //  file.close();
     }
     // library error
     if (h = ire_none_handle, true)
@@ -608,19 +646,40 @@ while(flagRecognition==true)
       ire_retcode_t rc = ire_err.read(h);
       std::cerr << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
                 << std::endl;
+      out << '['<<dateTime <<']'<< " " << "GetLastError for " << ire_examples::IRE_GetPrint(h, rc, ire_err.str()).c_str()
+          << endl;
+     // file.close();
     }
+    if (file.isOpen()) {
+        file.close();
+    }
+
     return -1;
   }
   catch (std::exception& ex)
   {
+
     std::cerr << "\n\nERROR(unhandled exception): " << ex.what() << std::endl;
+    QString errorMessage = "ERROR(unhandled exception): ";
+    errorMessage+=ex.what();
+    QString filename = "logs.txt";
+     QFile file(filename);
+     if (!file.open(QIODevice::Append | QIODevice::Text))
+     {
+         qDebug() << "Не удалось открыть файл для записи";
+
+     }
+     QTextStream out(&file);
+     QString dateTime = QDateTime::currentDateTime().toString("dd.MM.yyyy hh:mm");
+    out << '['<<dateTime <<']'<< " "<<  errorMessage<< endl;
+    file.close();
   }
   // Closing IRE library
   {
     const auto rc_libfree = IRE_WAGON_LibraryFree();
     std::cout << "WAGON_LibraryFree: " << rc_libfree << std::endl;
 
-    IRE_Expects(ire_rc_done == rc_libfree);
+     IRE_Expects(ire_rc_done == rc_libfree);
   }
    socket->disconnectFromServer();
   // Unhandled error?
