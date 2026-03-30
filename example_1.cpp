@@ -28,6 +28,8 @@
 #include <QImageReader>
 #include <ire/ire_wagon_interface.h>
 #include <ire_example/ire_examples.hpp>
+#include <future>
+#include <chrono>
 
 // path to image samples
 #if defined(PATH_TO_IRE_SAMPLES)
@@ -269,20 +271,8 @@ QString extractNumberAndWriteToFile(const QString &jsonString, const QString &fi
 //    file.close();
     return "Small confidence";
 }
-
-void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::string> list_of_imagesCam2, std::vector<std::string> list_of_imagesCam3, std::vector<std::string> list_of_imagesCam4,  std::string NumberCamera, ire_handle_t h_agg, ire_handle_t h_img_src_pri,ire_handle_t h_img_src_sec)
+void recognitionStatus(QLocalSocket *socket , std::vector<std::string> list_of_images, ire_handle_t h_agg, ire_handle_t h_img_src_pri,ire_handle_t h_img_src_sec)
 {
-
-    QLocalSocket *socket = new QLocalSocket();
-    // Подключаемся к локальному серверу
-       socket->connectToServer("my_ipc_socket_photo");
-       if (socket->waitForConnected(1000)) {
-           qDebug() << "Соединение успешно!";
-           std::cout <<"Connect - true";
-       } else {
-           std::cout <<"Fail to connet";
-           qDebug() << "Fail to connet:" << socket->errorString();
-       }
     QString numberVagon;
     // pointer to the current computing object
 //    ire_handle_t h_agg         = ire_none_handle;
@@ -294,60 +284,47 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
       // JSON record generator
       ire_examples::sjson req_json;
 
-      QString folderPath = "wagon/samples/";  // Укажите путь к папке
-        QDir dir(folderPath);
+//      QString folderPath = "wagon/samples/";  // Укажите путь к папке
+//        QDir dir(folderPath);
 
-         // Проверяем, существует ли папка
-         if (!dir.exists()) {
-             qDebug() << "Папка не существует!";
-                 std::cout << "Papka fail!";
-            // return -1;
-         }
+//         // Проверяем, существует ли папка
+//         if (!dir.exists()) {
+//             qDebug() << "Папка не существует!";
+//                 std::cout << "Papka fail!";
+//            // return -1;
+//         }
 
-         // Фильтры для изображений
-         QStringList filters;
-         filters << "*.jpg" << "*.jpeg" << "*.png" << "*.bmp" << "*.gif";
+//         // Фильтры для изображений
+//         QStringList filters;
+//         filters << "*.jpg" << "*.jpeg" << "*.png" << "*.bmp" << "*.gif";
 
-         // Получаем список файлов с указанными фильтрами
-         dir.setNameFilters(filters);
-         dir.setFilter(QDir::Files);
+//         // Получаем список файлов с указанными фильтрами
+//         dir.setNameFilters(filters);
+//         dir.setFilter(QDir::Files);
 
-         QStringList fileList = dir.entryList();
+//         QStringList fileList = dir.entryList();
 
          // Подсчитываем количество изображений
-         int imageCount = fileList.count();
-         int numberPhotos = imageCount/5;
-         std::cout << "Количество фотографий в папке:" << imageCount << std::endl;
+//         int imageCount = fileList.count();
+//         int numberPhotos = imageCount/5;
+//         std::cout << "Количество фотографий в папке:" << imageCount << std::endl;
 
 
 
-  //    for(int i = 0; i <numberPhotos; i++)
-      while(flagRecognition==true)
-      {
       // buffer array for reading into the memory area
       std::vector<uint8_t> image;
-      std::vector<uint8_t> image2;
-      std::vector<uint8_t> image3;
-      std::vector<uint8_t> image4;
       // helper object for reading the result with automatic memory allocation
       ire_examples::IRE_GetRoutineHelper ire_reader(IRE_WAGON_GetResult);
       unsigned int                       cam_indx = 0;
       //=======================================================================
       // Image processing loop
       //=======================================================================
-      for (int i = 0; i < list_of_imagesCam1.size(); ++i)
+      for (const std::string& image_file : list_of_images)
       {
-          const std::string& image_file = list_of_imagesCam1[i];
-          const std::string& image_file2 = list_of_imagesCam2[i];
-          const std::string& image_file3 = list_of_imagesCam3[i];
-          const std::string& image_file4 = list_of_imagesCam4[i];
         // reading the file into the array
         {
           std::cout << "read image data file " << image_file.c_str() << std::endl;
           image.clear();
-          image.clear();
-          image.clear();
-
           ire_examples::file_load_binary(SAMPLES_PATH + image_file, &image);
         }
 
@@ -359,7 +336,7 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
           const auto ts = ire_examples::TimeSpec::DemoNow();
           // creating a ImageDataFrame record
           req_json.restart();
-          // adding a time stamped table
+          // adding a time stamped tableh_xcam
           req_json("ts", ire_examples::sjson()("tv_sec", ts.tv_sec)("tv_nsec", ts.tv_nsec)());
           // add base64-encoded empty image stub
           std::vector<uint8_t> empty_image_stub;
@@ -368,17 +345,8 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
           const auto req = req_json.zstr_close();
           // recognition request string  terminating null included
           const auto rc_proc = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
-          const auto rc_proc2 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
-          const auto rc_proc3 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
-          const auto rc_proc4 = IRE_WAGON_ProcessBinary(h_xcam, req.first, req.second, image.data(), image.size());
           std::cout << "IRE_WAGON_Process: " << rc_proc << std::endl;
-          std::cout << "IRE_WAGON_Process: " << rc_proc2 << std::endl;
-          std::cout << "IRE_WAGON_Process: " << rc_proc3 << std::endl;
-          std::cout << "IRE_WAGON_Process: " << rc_proc4 << std::endl;
           IRE_Expects((ire_rc_done == rc_proc) || (ire_rc_frame_skipped == rc_proc));
-          IRE_Expects((ire_rc_done == rc_proc2) || (ire_rc_frame_skipped == rc_proc2));
-          IRE_Expects((ire_rc_done == rc_proc3) || (ire_rc_frame_skipped == rc_proc3));
-          IRE_Expects((ire_rc_done == rc_proc4) || (ire_rc_frame_skipped == rc_proc4));
         }
       }
       // creating a synchronization event via optical switch or upon the command from the operator
@@ -422,9 +390,9 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
                 std::cout << std::endl;
                 // Отправляем номер вагона
                 //QString phonoInfo = "../../samples/cam1_1.jpg"+list_of_images[4];
-                QFileInfo fileInfo("wagon/samples/"+QString::fromStdString(list_of_imagesCam1[4]));
+                QFileInfo fileInfo("wagon/samples/"+QString::fromStdString(list_of_images[4]));
                         QDateTime lastModified = fileInfo.lastModified();
-                      qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_imagesCam1[4]) <<" "<<lastModified.toString("hh:mm:ss");
+                      qDebug() <<"ВРемя создания " <<QString::fromStdString(list_of_images[4]) <<" "<<lastModified.toString("hh:mm:ss");
                    QString numberVagon = lastModified.toString("hh:mm:ss")+";"+c_str;
                    socket->write(numberVagon.toUtf8());
                    socket->flush();
@@ -438,32 +406,23 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
 
 
 
-                  numberPhoto+=5;
-                  // Изменяем второй элемент (индекс 1)
-                 list_of_imagesCam1[0] = NumberCamera+std::to_string(numberPhoto + 1) +".jpg";
-                 list_of_imagesCam1[1] = NumberCamera+std::to_string(numberPhoto + 2) +".jpg";
-                 list_of_imagesCam1[2] = NumberCamera+std::to_string(numberPhoto + 3) +".jpg";
-                 list_of_imagesCam1[3] = NumberCamera+std::to_string(numberPhoto + 4) +".jpg";
-                 list_of_imagesCam1[4] = NumberCamera+std::to_string(numberPhoto + 5) +".jpg";
-                 doesPhotoExist(QString::fromStdString(list_of_imagesCam1[4]));
-
 
       }
 
       //=======================================================================
       // Finalizing work with library
       //=======================================================================
-      }
+
       // deleting the aggregator and releasing all its resources
-      {
-        // to delete the aggregator is enough to automatically delete all image sources added to it
-        const auto rc_instfree = IRE_WAGON_ReleaseAggregator(h_agg);
-        std::cout << "WAGON_ReleaseAggregator: " << rc_instfree << std::endl;
-        IRE_Expects(ire_rc_done == rc_instfree);
-        h_agg         = ire_none_handle;
-        h_img_src_pri = ire_none_handle;
-        h_img_src_sec = ire_none_handle;
-      }
+//      {
+//        // to delete the aggregator is enough to automatically delete all image sources added to it
+//        const auto rc_instfree = IRE_WAGON_ReleaseAggregator(h_agg);
+//        std::cout << "WAGON_ReleaseAggregator: " << rc_instfree << std::endl;
+//        IRE_Expects(ire_rc_done == rc_instfree);
+//        h_agg         = ire_none_handle;
+//        h_img_src_pri = ire_none_handle;
+//        h_img_src_sec = ire_none_handle;
+//      }
 
 
       // Return Done.
@@ -560,6 +519,97 @@ void recognition(std::vector<std::string> list_of_imagesCam1, std::vector<std::s
       out << '['<<dateTime <<']'<< " "<<  errorMessage<< endl;
       file.close();
     }
+}
+
+void recognition(std::vector<std::string> list_of_images, std::vector<std::string> list_of_imagesCam2, std::vector<std::string> list_of_imagesCam3, std::vector<std::string> list_of_imagesCam4,  std::string NumberCamera,
+                 ire_handle_t h_agg, ire_handle_t h_img_src_pri,ire_handle_t h_img_src_sec)
+{
+
+    QLocalSocket *socket = new QLocalSocket();
+    // Подключаемся к локальному серверу
+       socket->connectToServer("my_ipc_socket_photo");
+       if (socket->waitForConnected(1000)) {
+           qDebug() << "Соединение успешно!";
+           std::cout <<"Connect - true";
+       } else {
+           std::cout <<"Fail to connet";
+           qDebug() << "Fail to connet:" << socket->errorString();
+       }
+        while (true)
+        {
+            // Запускаем функции асинхронно
+            // Запуск функций асинхронно
+            //std::future<void> future2 = std::async(std::launch::async, function2, 3, 4);;
+//            std::future<void> future1 = std::async(std::launch::async, recognitionStatus,socket, list_of_images, h_agg, h_img_src_pri, h_img_src_sec);
+//            std::future<void> future2 = std::async(std::launch::async, recognitionStatus,socket,list_of_imagesCam2, h_agg, h_img_src_pri, h_img_src_sec);
+            //std::future<void> future3 = std::async(std::launch::async, recognitionStatus,socket,list_of_imagesCam3, h_agg, h_img_src_pri, h_img_src_sec);
+            //std::future<void> future4 = std::async(std::launch::async, recognitionStatus,socket,list_of_imagesCam4, h_agg, h_img_src_pri, h_img_src_sec);
+//            future1.get(); // Ждем завершения function1
+//            future2.get();
+//            future4.get();
+//            future4.get();
+            recognitionStatus(socket,list_of_images, h_agg, h_img_src_pri, h_img_src_sec);
+            recognitionStatus(socket,list_of_imagesCam2, h_agg, h_img_src_pri, h_img_src_sec);
+            recognitionStatus(socket,list_of_imagesCam3, h_agg, h_img_src_pri, h_img_src_sec);
+            recognitionStatus(socket,list_of_imagesCam4, h_agg, h_img_src_pri, h_img_src_sec);
+            numberPhoto+=5;
+            // Изменяем второй элемент (индекс 1)
+           list_of_images[0] = NumberCamera+std::to_string(numberPhoto + 1) +".jpg";
+           list_of_images[1] = NumberCamera+std::to_string(numberPhoto + 2) +".jpg";
+           list_of_images[2] = NumberCamera+std::to_string(numberPhoto + 3) +".jpg";
+           list_of_images[3] = NumberCamera+std::to_string(numberPhoto + 4) +".jpg";
+           list_of_images[4] = NumberCamera+std::to_string(numberPhoto + 5) +".jpg";
+           list_of_images[5] = NumberCamera+std::to_string(numberPhoto + 6) +".jpg";
+           list_of_images[6] = NumberCamera+std::to_string(numberPhoto + 7) +".jpg";
+           //doesPhotoExist(QString::fromStdString(list_of_images[4]));
+
+           list_of_imagesCam2[0] = "cam2_"+std::to_string(numberPhoto + 1) +".jpg";
+           list_of_imagesCam2[1] = "cam2_"+std::to_string(numberPhoto + 2) +".jpg";
+           list_of_imagesCam2[2] = "cam2_"+std::to_string(numberPhoto + 3) +".jpg";
+           list_of_imagesCam2[3] = "cam2_"+std::to_string(numberPhoto + 4) +".jpg";
+           list_of_imagesCam2[4] = "cam2_"+std::to_string(numberPhoto + 5) +".jpg";
+           list_of_imagesCam2[5] = "cam2_"+std::to_string(numberPhoto + 6) +".jpg";
+           list_of_imagesCam2[6] = "cam2_"+std::to_string(numberPhoto + 7) +".jpg";
+           //doesPhotoExist(QString::fromStdString(list_of_imagesCam2[4]));
+
+           list_of_imagesCam3[0] = "cam3_"+std::to_string(numberPhoto + 1) +".jpg";
+           list_of_imagesCam3[1] = "cam3_"+std::to_string(numberPhoto + 2) +".jpg";
+           list_of_imagesCam3[2] = "cam3_"+std::to_string(numberPhoto + 3) +".jpg";
+           list_of_imagesCam3[3] = "cam3_"+std::to_string(numberPhoto + 4) +".jpg";
+           list_of_imagesCam3[4] = "cam3_"+std::to_string(numberPhoto + 5) +".jpg";
+           list_of_imagesCam3[5] = "cam3_"+std::to_string(numberPhoto + 6) +".jpg";
+           list_of_imagesCam3[6] = "cam3_"+std::to_string(numberPhoto + 7) +".jpg";
+           //doesPhotoExist(QString::fromStdString(list_of_imagesCam3[4]));
+
+           list_of_imagesCam4[0] = "cam4_"+std::to_string(numberPhoto + 1) +".jpg";
+           list_of_imagesCam4[1] = "cam4_"+std::to_string(numberPhoto + 2) +".jpg";
+           list_of_imagesCam4[2] = "cam4_"+std::to_string(numberPhoto + 3) +".jpg";
+           list_of_imagesCam4[3] = "cam4_"+std::to_string(numberPhoto + 4) +".jpg";
+           list_of_imagesCam4[4] = "cam4_"+std::to_string(numberPhoto + 5) +".jpg";
+           list_of_imagesCam4[5] = "cam4_"+std::to_string(numberPhoto + 6) +".jpg";
+           list_of_imagesCam4[6] = "cam4_"+std::to_string(numberPhoto + 7) +".jpg";
+           //doesPhotoExist(QString::fromStdString(list_of_imagesCam4[4]));
+        }
+
+        {
+          // to delete the aggregator is enough to automatically delete all image sources added to it
+          const auto rc_instfree = IRE_WAGON_ReleaseAggregator(h_agg);
+          std::cout << "WAGON_ReleaseAggregator: " << rc_instfree << std::endl;
+          IRE_Expects(ire_rc_done == rc_instfree);
+          h_agg         = ire_none_handle;
+          h_img_src_pri = ire_none_handle;
+          h_img_src_sec = ire_none_handle;
+        }
+
+//                  numberPhoto+=5;
+//                  // Изменяем второй элемент (индекс 1)
+//                 list_of_images[0] = NumberCamera+std::to_string(numberPhoto + 1) +".jpg";
+//                 list_of_images[1] = NumberCamera+std::to_string(numberPhoto + 2) +".jpg";
+//                 list_of_images[2] = NumberCamera+std::to_string(numberPhoto + 3) +".jpg";
+//                 list_of_images[3] = NumberCamera+std::to_string(numberPhoto + 4) +".jpg";
+//                 list_of_images[4] = NumberCamera+std::to_string(numberPhoto + 5) +".jpg";
+//                 doesPhotoExist(QString::fromStdString(list_of_images[4]));
+
     socket->disconnectFromServer();
 }
 
@@ -792,21 +842,21 @@ int main()
     //начальные данные фотографий 4 камер
     std::vector<std::string> list_of_images_cam1{"cam1_1.jpg", "cam1_2.jpg",
                                             "cam1_3.jpg", "cam1_4.jpg",
-                                            "cam1_5.jpg"};
+                                            "cam1_5.jpg", "cam1_6.jpg","cam1_7.jpg"};
 
     std::vector<std::string> list_of_images_cam2{"cam2_1.jpg", "cam2_2.jpg",
                                             "cam2_3.jpg", "cam2_4.jpg",
-                                            "cam2_5.jpg"};
+                                            "cam2_5.jpg", "cam2_6.jpg","cam2_7.jpg"};
 
     std::vector<std::string> list_of_images_cam3{"cam3_1.jpg", "cam3_2.jpg",
                                             "cam3_3.jpg", "cam3_4.jpg",
-                                            "cam3_5.jpg"};
+                                            "cam3_5.jpg", "cam3_6.jpg","cam3_7.jpg"};
 
     std::vector<std::string> list_of_images_cam4{"cam4_1.jpg", "cam4_2.jpg",
                                             "cam4_3.jpg", "cam4_4.jpg",
-                                            "cam4_5.jpg"};
+                                            "cam4_5.jpg",  "cam4_6.jpg", "cam4_7.jpg"};
 
-  std::thread t1(recognition, list_of_images_cam1, NumberCamera1, h_agg[0], h_img_src_pri[0], h_img_src_sec[0]);
+  std::thread t1(recognition, list_of_images_cam1, list_of_images_cam2, list_of_images_cam3,list_of_images_cam4 , NumberCamera1, h_agg[0], h_img_src_pri[0], h_img_src_sec[0]);
   // std::thread t2(recognition, list_of_images_cam2, NumberCamera2, h_agg[0], h_img_src_pri[1], h_img_src_sec[1]);
    // std::thread t3(recognition, list_of_images_cam3, NumberCamera3);
     //std::thread t4(recognition, list_of_images_cam4, NumberCamera4);
