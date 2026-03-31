@@ -96,7 +96,7 @@ const std::string camcfg_json =
     //   "x", "y": Coordinates of the top-left corner of the ROI.
     //   "w", "h": Width and height of the ROI.
     //   Example: Process the full frame.
-    "roi_rect" : { "x" : 0, "y" : 0, "w" : 800, "h" : 576 }
+    "roi_rect" : { "x" : 480, "y" : 270, "w" : 960, "h" : 540 }
     // Example: Process only the center 640x400 area of the 1280x800 frame.
     // "roi_rect" : { "x" : 320, "y" : 200, "w" : 640, "h" : 400 }
   }, // !image_source_setup
